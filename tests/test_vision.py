@@ -121,3 +121,44 @@ def test_hybrid_escalates_only_when_uncertain() -> None:
     assert res_lo.escalated_to_gemini
     assert g2.calls == 1
     assert 3 in res_lo.flagged_cells
+
+
+def test_auto_orientation_selects_upright_rotation() -> None:
+    class _OrientStub:
+        """Returns high-confidence valid permutation only when top-left cell matches upright digit '1'."""
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def predict_batch(self, tiles_u8: np.ndarray, include_gradcam: bool = False) -> list[TilePrediction]:
+            self.calls += 1
+            # Call 1 (0 deg) is uncertain/duplicate; call 2 (90 deg CW) is clean valid permutation.
+            if self.calls == 1:
+                probs = np.full((9, 9), 0.11, dtype=np.float32)
+                probs[:, 1] = 0.25
+            else:
+                probs = np.full((9, 9), 0.002, dtype=np.float32)
+                target = [1, 2, 3, 4, 5, 6, 7, 8, 0]
+                if self.calls == 2:
+                    for i, d in enumerate(target):
+                        probs[i, d] = 0.984
+                else:
+                    probs[:, 2] = 0.30
+            out: list[TilePrediction] = []
+            for i in range(9):
+                p = probs[i]
+                top_idx = np.argsort(p)[::-1][:3]
+                out.append(
+                    TilePrediction(
+                        predicted_class=int(top_idx[0]),
+                        confidence=float(p[top_idx[0]]),
+                        probs=[float(v) for v in p],
+                        top3=[{"digit": int(k), "prob": float(p[k])} for k in top_idx],
+                    )
+                )
+            return out
+
+    board_img = render_puzzle_board((1, 2, 3, 4, 5, 6, 7, 8, 0), style="clean_printed", size=300, seed=9)
+    res = extract_and_decode_board(board_img, _OrientStub(), auto_orient=True, use_gemini=False)  # type: ignore[arg-type]
+    assert res.auto_rotated_deg == 90
+    assert res.final_board == [1, 2, 3, 4, 5, 6, 7, 8, 0]

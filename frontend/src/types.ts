@@ -74,6 +74,7 @@ export interface ExtractionResult {
   gemini_used_model: string | null;
   gemini_notes: string | null;
   gemini_tokens: number;
+  auto_rotated_deg?: number;
   tiles: TileInfo[];
   latency_ms: number;
 }
@@ -210,4 +211,32 @@ export interface DecoderRow {
   escalation_rate: number;
   avg_tokens: number;
   avg_latency_ms: number;
+}
+
+export interface Solve15Step {
+  index: number;
+  board: number[];
+  move: string | null;
+  moved_tile: number | null;
+  description: string;
+  g: number;
+  h: number;
+  f: number;
+}
+
+export interface Solve15Result {
+  solved: boolean;
+  solvable: boolean;
+  status: string;
+  start_board: number[];
+  goal_board: number[];
+  solution_length: number;
+  moves: string[];
+  moved_tiles: number[];
+  steps: Solve15Step[];
+  nodes_expanded: number;
+  runtime_ms: number;
+  inversions: number;
+  blank_row_from_bottom: number;
+  error: string | null;
 }

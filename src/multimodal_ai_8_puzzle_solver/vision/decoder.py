@@ -68,11 +68,34 @@ class BoardExtractionResult:
     gemini_used_model: str | None
     gemini_notes: str | None
     gemini_tokens: int
+    auto_rotated_deg: int = 0
     tiles: list[dict[str, Any]] = field(default_factory=list)
     latency_ms: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def _score_orientation(
+    probs: np.ndarray,
+    naive_board: list[int],
+    hungarian_log_sum: float,
+) -> float:
+    """Rank 0/90/180/270 board rotations by joint calibrated confidence and validity."""
+    valid_bonus = 2.0 if is_valid_permutation(naive_board) else 0.0
+    mean_log_p = hungarian_log_sum / 9.0
+    min_naive_p = float(np.min([probs[i, naive_board[i]] for i in range(9)]))
+    return valid_bonus + mean_log_p + 0.5 * min_naive_p
+
+
+def _rotate_warped(warped: np.ndarray, deg: int) -> np.ndarray:
+    if deg == 90:
+        return cv2.rotate(warped, cv2.ROTATE_90_CLOCKWISE)
+    if deg == 180:
+        return cv2.rotate(warped, cv2.ROTATE_180)
+    if deg == 270:
+        return cv2.rotate(warped, cv2.ROTATE_90_COUNTERCLOCKWISE)
+    return warped
 
 
 def extract_and_decode_board(
@@ -89,8 +112,9 @@ def extract_and_decode_board(
     use_gemini: bool = True,
     include_gradcam: bool = False,
     goal: list[int] | tuple[int, ...] = GOAL_STATE,
+    auto_orient: bool = True,
 ) -> BoardExtractionResult:
-    """Run full CV -> CNN -> Constraint Validation -> optional Gemini Vision pipeline."""
+    """Run full CV -> optional auto-orientation -> CNN -> Validation -> optional Gemini pipeline."""
     t0 = time.perf_counter()
 
     det = detect_board_corners(image_bgr, manual_corners=manual_corners)
@@ -103,11 +127,49 @@ def extract_and_decode_board(
     )
 
     batch_u8 = np.stack([t.model_input_u8 for t in segmented], axis=0)
-    preds = classifier.predict_batch(batch_u8, include_gradcam=include_gradcam)
+    preds = classifier.predict_batch(batch_u8, include_gradcam=False)
     probs = np.array([p.probs for p in preds], dtype=np.float32)
 
     naive_board = decode_naive(probs)
-    hungarian_board, _ = decode_hungarian(probs)
+    hungarian_board, hungarian_log_sum = decode_hungarian(probs)
+    auto_rotated_deg = 0
+
+    # If the initial orientation looks uncertain or invalid, score 90/180/270 locally via ONNX/CNN.
+    initial_min_conf = min(float(probs[i, hungarian_board[i]]) for i in range(9))
+    needs_orient_check = (
+        auto_orient
+        and (not is_valid_permutation(naive_board) or initial_min_conf < confidence_threshold)
+    )
+    if needs_orient_check:
+        best_deg = 0
+        best_score = _score_orientation(probs, naive_board, hungarian_log_sum)
+        best_pack: tuple[np.ndarray, list[Any], list[Any], np.ndarray, list[int], list[int]] | None = None
+        for deg in (90, 180, 270):
+            cand_warped = _rotate_warped(warped, deg)
+            cand_seg = segment_board_tiles(
+                cand_warped,
+                margin_ratio=margin_ratio,
+                ink_ratio_thresh=blank_ink_ratio_threshold,
+                std_thresh=blank_std_threshold,
+            )
+            cand_batch = np.stack([t.model_input_u8 for t in cand_seg], axis=0)
+            cand_preds = classifier.predict_batch(cand_batch, include_gradcam=False)
+            cand_probs = np.array([p.probs for p in cand_preds], dtype=np.float32)
+            cand_naive = decode_naive(cand_probs)
+            cand_hung, cand_log_sum = decode_hungarian(cand_probs)
+            score = _score_orientation(cand_probs, cand_naive, cand_log_sum)
+            # Require a meaningful margin over 0 deg to avoid spurious rotations.
+            if score > best_score + 0.35:
+                best_score = score
+                best_deg = deg
+                best_pack = (cand_warped, cand_seg, cand_preds, cand_probs, cand_naive, cand_hung)
+        if best_pack is not None:
+            warped, segmented, preds, probs, naive_board, hungarian_board = best_pack
+            auto_rotated_deg = best_deg
+            batch_u8 = np.stack([t.model_input_u8 for t in segmented], axis=0)
+
+    if include_gradcam:
+        preds = classifier.predict_batch(batch_u8, include_gradcam=True)
 
     candidate_board = list(naive_board) if decoder_mode == "naive" else list(hungarian_board)
 
@@ -226,6 +288,7 @@ def extract_and_decode_board(
         gemini_used_model=gemini_model,
         gemini_notes=gemini_notes,
         gemini_tokens=gemini_tokens,
+        auto_rotated_deg=auto_rotated_deg,
         tiles=tiles_payload,
         latency_ms=round(elapsed_ms, 2),
     )

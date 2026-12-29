@@ -1,4 +1,4 @@
-"""Deterministic optimal search engine for the 8-Puzzle."""
+"""Deterministic optimal search engine for 8-Puzzle (3x3) and 15-Puzzle (4x4)."""
 
 from .generator import (
     HARDEST_31_MOVES,
@@ -13,6 +13,15 @@ from .heuristics import (
     manhattan_linear_conflict,
     misplaced_tiles,
     per_tile_manhattan,
+)
+from .puzzle15 import (
+    GOAL_15,
+    blank_row_from_bottom,
+    count_inversions_15,
+    generate_puzzle_15,
+    is_solvable_15,
+    manhattan_linear_15,
+    solve_puzzle_15,
 )
 from .search import (
     SolveResult,
@@ -41,6 +50,7 @@ from .state import (
 )
 
 __all__ = [
+    "GOAL_15",
     "GOAL_PRESETS",
     "GOAL_STATE",
     "HARDEST_31_MOVES",
@@ -51,18 +61,23 @@ __all__ = [
     "SolveResult",
     "SolveStep",
     "apply_move",
+    "blank_row_from_bottom",
     "board_to_matrix",
     "board_to_str",
     "compare_algorithms",
     "count_inversions",
+    "count_inversions_15",
     "effective_branching_factor",
     "generate_puzzle",
+    "generate_puzzle_15",
     "generate_puzzle_suite",
     "generate_unsolvable_puzzle",
     "is_solvable",
+    "is_solvable_15",
     "is_valid_permutation",
     "linear_conflict_count",
     "manhattan_distance",
+    "manhattan_linear_15",
     "manhattan_linear_conflict",
     "matrix_to_board",
     "misplaced_tiles",
@@ -72,4 +87,5 @@ __all__ = [
     "solve_astar",
     "solve_bfs",
     "solve_idastar",
+    "solve_puzzle_15",
 ]

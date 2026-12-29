@@ -1,6 +1,10 @@
 # Multi-modal AI 8-Puzzle Solver with Neural Network and LLM Integration
 
-A neuro-symbolic 8-Puzzle solver combining a custom **PyTorch multi-domain digit classifier**, **OpenCV perspective rectification**, **temperature-calibrated confidence gating**, **Gemini multimodal orchestration**, and **deterministic optimal search** (`BFS`, `A*`, `IDA*`) with an interactive **FastAPI + React** visualization studio.
+![End-to-End Multi-modal AI 8-Puzzle Solver Demo](docs/demo/solution_demo.gif)
+
+A neuro-symbolic 8-Puzzle (and 4×4 15-Puzzle) solver combining a custom **PyTorch multi-domain digit classifier**, **OpenCV perspective rectification + automatic 0°/90°/180°/270° orientation detection**, **temperature-calibrated confidence gating**, **Gemini multimodal orchestration**, and **deterministic optimal search** (`BFS`, `A*`, `IDA*`) with an interactive **FastAPI + React** visualization studio.
+
+> **Pretrained Weights (`v1.0.0`)**: Download `best_model.onnx` (`0.567 MB`), `best_model.pt`, and `temperature.json` directly from the [**v1.0.0 GitHub Release**](https://github.com/solmon2004/Multi-modal-AI-8-Puzzle-Solver-with-Neural-Network-and-LLM-Integration/releases/tag/v1.0.0) and place them inside `models/` to run locally without retraining.
 
 ## Architecture
 
@@ -24,8 +28,8 @@ flowchart TD
 
 - **Custom Multi-Domain MNIST Dataset**: Official MNIST digits `1–8` (strictly preserving official train/test separation) + synthesized blank tile class `0` + printed digits across **font-family-disjoint** splits + realistic lighting, shadow, blur, border, polarity, and JPEG augmentations, plus a separate `vanilla_mnist` ablation baseline.
 - **Model Comparison, Calibration & Explainability**: Side-by-side `MLPBaseline`, `PuzzleCNN`, and `CompactResNet` training with AdamW + CosineAnnealingLR, **temperature scaling** (ECE before/after + reliability diagram), **Grad-CAM** tile heatmaps, and **ONNX Runtime** export with numeric parity verification.
-- **3-Tier Constraint-Aware Board Decoding**: Compares Naive Argmax vs. **Hungarian optimal permutation assignment** (`scipy.optimize.linear_sum_assignment`) vs. **confidence/parity-gated Gemini Vision escalation**.
-- **Guaranteed Optimal Search**: Immutable state engine with inversion-count parity validation, `BFS`, `A*` (`misplaced`, `manhattan`, `manhattan_linear`), `IDA*` (handles 31-move worst-case antipodes), and effective branching factor telemetry.
+- **3-Tier Constraint-Aware Board Decoding + Auto-Orientation**: Compares Naive Argmax vs. **Hungarian optimal permutation assignment** (`scipy.optimize.linear_sum_assignment`) vs. **confidence/parity-gated Gemini Vision escalation**, plus local ONNX **`0°/90°/180°/270°` auto-orientation** (`21/21 = 100.0%` recovery on rotated demo boards) and manual `-90°/+90°/180°` controls.
+- **Guaranteed Optimal Search (8-Puzzle & 15-Puzzle)**: Immutable state engine with inversion-count parity validation, **Standard (`123/456/78∅`) & Spiral (`123/8∅4/765`) goal presets** with 1-click parity recovery, `BFS`, `A*` (`misplaced`, `manhattan`, `manhattan_linear`), `IDA*` (31-move antipode verified), plus an interactive **4×4 15-Puzzle `IDA*` mode** (`inversions + blankRowFromBottom` parity theorem).
 - **Grounded Gemini Integration**: Uses `google-genai` with Pydantic structured outputs, SQLite SHA-256 disk caching, retries, offline deterministic fallback (works without an API key), and a 7-tool function-calling tutor.
 - **Pure-LLM vs. Hybrid Benchmark**: Empirically compares direct zero-shot / CoT Gemini solving against the neuro-symbolic solver across solution depths.
 
@@ -82,6 +86,13 @@ docker compose up --build
 ```
 
 Open `http://localhost:8000`.
+
+### 4. One-Click Cloud Deployment (Render / Hugging Face Spaces)
+
+The container honors `${PORT:-8000}` and runs fast on free CPU tiers using the `0.567 MB` ONNX model:
+
+- **Render**: Connect this repository and deploy directly from [render.yaml](render.yaml) (set `GEMINI_API_KEY` in the Render dashboard).
+- **Hugging Face Spaces**: Create a Docker Space, point to this repo, and add `GEMINI_API_KEY` under Space Secrets (automatically binds port `7860`).
 
 ## Running Tests & Benchmarks
 
@@ -172,6 +183,8 @@ See [data/real_eval/README.md](data/real_eval/README.md) to add labeled smartpho
 | `POST` | `/api/explain` | Structured step explanation grounded in heuristic deltas |
 | `POST` | `/api/chat` | Multi-turn Gemini function-calling tutor (with offline fallback) |
 | `POST` | `/api/export/gif` | Export animated solution GIF |
+| `POST` | `/api/puzzle15/generate` | Generate a solvable 4×4 15-Puzzle (`easy`/`medium`/`hard`) |
+| `POST` | `/api/puzzle15/solve` | Optimal `IDA*` (Manhattan + Linear Conflict) 4×4 solver |
 | `GET` | `/api/benchmarks` | Benchmark JSON summary and diagnostic figure URLs |
 
 ## Repository Structure

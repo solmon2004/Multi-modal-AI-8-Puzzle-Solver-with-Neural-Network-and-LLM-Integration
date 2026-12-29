@@ -12,6 +12,7 @@ import {
   Eye,
   Flame,
   Gamepad2,
+  Grid3x3,
   Image as ImageIcon,
   Pause,
   Play,
@@ -32,11 +33,14 @@ import {
   fetchHealth,
   fetchSamples,
   generateBoard,
+  generateBoard15,
   sendChatMessage,
   solveBoard,
+  solveBoard15,
 } from "./api";
 import { CornerEditor } from "./components/CornerEditor";
 import { PuzzleBoard } from "./components/PuzzleBoard";
+import { PuzzleBoard15 } from "./components/PuzzleBoard15";
 import { TelemetryChart } from "./components/TelemetryChart";
 import type {
   BenchmarksPayload,
@@ -45,10 +49,11 @@ import type {
   HealthStatus,
   MoveExplanation,
   SampleItem,
+  Solve15Result,
   SolveResult,
 } from "./types";
 
-type TabId = "vision" | "tutor" | "benchmarks" | "system";
+type TabId = "vision" | "tutor" | "puzzle15" | "benchmarks" | "system";
 
 type GoalPreset = "standard" | "spiral";
 
@@ -82,6 +87,7 @@ export default function App() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [decoderMode, setDecoderMode] = useState<"hybrid" | "hungarian" | "naive">("hybrid");
   const [useGemini, setUseGemini] = useState(true);
+  const [autoOrient, setAutoOrient] = useState(true);
   const [showGradcam, setShowGradcam] = useState(false);
   const [confThreshold, setConfThreshold] = useState(0.85);
   const [extracting, setExtracting] = useState(false);
@@ -124,6 +130,16 @@ export default function App() {
         "I am grounded in the deterministic A* / IDA* solver via tool calling. Slide tiles or ask for a hint, solvability check, or algorithm comparison.",
     },
   ]);
+
+  // 15-Puzzle (4x4) state
+  const [board15, setBoard15] = useState<number[]>([
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 12, 13, 14, 11, 15,
+  ]);
+  const [res15, setRes15] = useState<Solve15Result | null>(null);
+  const [step15, setStep15] = useState(0);
+  const [solving15, setSolving15] = useState(false);
+  const [playing15, setPlaying15] = useState(false);
+  const [err15, setErr15] = useState<string | null>(null);
 
   const loadMeta = useCallback(async () => {
     try {
@@ -170,6 +186,20 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [tab, solveResult]);
 
+  useEffect(() => {
+    if (!playing15 || !res15?.steps.length) return;
+    const t = window.setInterval(() => {
+      setStep15((prev) => {
+        if (prev + 1 >= res15.steps.length) {
+          setPlaying15(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 360);
+    return () => window.clearInterval(t);
+  }, [playing15, res15]);
+
   const stopWebcam = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
@@ -215,6 +245,7 @@ export default function App() {
           confidenceThreshold: confThreshold,
           corners: cornersOverride ?? null,
           goal: targetGoal,
+          autoOrient,
         });
         setExtraction(ext);
         setManualCorners(ext.corners);
@@ -231,7 +262,7 @@ export default function App() {
         setExtracting(false);
       }
     },
-    [decoderMode, useGemini, confThreshold, targetGoal, solveAlgo, solveHeuristic, runSolve]
+    [decoderMode, useGemini, confThreshold, targetGoal, autoOrient, solveAlgo, solveHeuristic, runSolve]
   );
 
   const rotateImageBlob = async (blob: Blob, degrees: number): Promise<Blob> => {
@@ -537,6 +568,7 @@ export default function App() {
           [
             ["vision", "Solve from Image", ImageIcon],
             ["tutor", "Play & Gemini Tutor", Gamepad2],
+            ["puzzle15", "15-Puzzle (4×4)", Grid3x3],
             ["benchmarks", "Benchmarks & Ablations", BarChart3],
             ["system", "System & Colab Guide", Cpu],
           ] as const
@@ -669,7 +701,16 @@ export default function App() {
                       onChange={(e) => setUseGemini(e.target.checked)}
                       className="accent-cyan-400"
                     />
-                    Allow Gemini Vision escalation
+                    Gemini Vision fallback
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={autoOrient}
+                      onChange={(e) => setAutoOrient(e.target.checked)}
+                      className="accent-emerald-400"
+                    />
+                    Auto-orient
                   </label>
                   <button
                     type="button"
@@ -846,6 +887,11 @@ export default function App() {
                     <span className="badge border-slate-700 bg-slate-800/80 font-mono text-slate-300">
                       min p={extraction.min_confidence.toFixed(2)} · {extraction.latency_ms.toFixed(0)}ms
                     </span>
+                    {extraction.auto_rotated_deg ? (
+                      <span className="badge border-cyan-400/50 bg-cyan-500/15 text-cyan-200">
+                        Auto-rotated +{extraction.auto_rotated_deg}° (ONNX)
+                      </span>
+                    ) : null}
                     {extraction.escalated_to_gemini && (
                       <span className="badge border-violet-400/50 bg-violet-500/15 text-violet-200">
                         <Sparkles className="h-3 w-3" />
@@ -1382,6 +1428,170 @@ export default function App() {
                 {chatting ? "..." : "Send"}
               </button>
             </form>
+          </section>
+        </div>
+      )}
+
+      {/* TAB 2.5: 15-PUZZLE (4x4) IDA* SOLVER */}
+      {tab === "puzzle15" && (
+        <div className="grid gap-5 lg:grid-cols-12">
+          <section className="panel flex flex-col items-center p-6 lg:col-span-6">
+            <h2 className="mb-1 text-base font-semibold text-white">15-Puzzle (4×4) — IDA* Mode</h2>
+            <p className="mb-4 text-xs text-slate-400">
+              Even-width solvability theorem: (inversions + blank row from bottom) must be odd.
+            </p>
+            <PuzzleBoard15
+              board={res15?.steps[step15]?.board ?? board15}
+              size={324}
+              movedTile={res15?.steps[step15]?.moved_tile ?? null}
+              interactive={!playing15}
+              onTileClick={(tile) => {
+                const cur = res15?.steps[step15]?.board ?? board15;
+                const bIdx = cur.indexOf(0);
+                const tIdx = cur.indexOf(tile);
+                if (
+                  Math.abs(Math.floor(bIdx / 4) - Math.floor(tIdx / 4)) +
+                    Math.abs((bIdx % 4) - (tIdx % 4)) !==
+                  1
+                )
+                  return;
+                const next = [...cur];
+                next[bIdx] = tile;
+                next[tIdx] = 0;
+                setBoard15(next);
+                setRes15(null);
+                setStep15(0);
+              }}
+            />
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {(["easy", "medium", "hard"] as const).map((diff) => (
+                <button
+                  key={diff}
+                  type="button"
+                  onClick={() => {
+                    setErr15(null);
+                    setPlaying15(false);
+                    void generateBoard15(diff)
+                      .then((r) => {
+                        setBoard15(r.board);
+                        setRes15(null);
+                        setStep15(0);
+                      })
+                      .catch((e) => setErr15(e instanceof Error ? e.message : "Failed to scramble."));
+                  }}
+                  className="btn-secondary !px-3 !py-1.5 text-xs capitalize"
+                >
+                  Scramble {diff}
+                </button>
+              ))}
+              <button
+                type="button"
+                disabled={solving15}
+                onClick={() => {
+                  setErr15(null);
+                  setPlaying15(false);
+                  setSolving15(true);
+                  void solveBoard15(board15)
+                    .then((r) => {
+                      setRes15(r);
+                      setStep15(0);
+                      if (!r.solved) setErr15(r.error);
+                    })
+                    .catch((e) => setErr15(e instanceof Error ? e.message : "Solve failed."))
+                    .finally(() => setSolving15(false));
+                }}
+                className="btn-primary !px-4 !py-1.5 text-xs"
+              >
+                {solving15 ? "Running IDA*..." : "Solve with IDA*"}
+              </button>
+            </div>
+            {err15 && (
+              <div className="mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-200">
+                {err15}
+              </div>
+            )}
+          </section>
+
+          <section className="panel space-y-4 p-6 lg:col-span-6">
+            <h3 className="text-sm font-semibold text-white">4×4 IDA* Optimal Trace</h3>
+            {!res15 || !res15.solved ? (
+              <p className="text-xs text-slate-400">
+                Scramble a 4×4 board or slide tiles manually, then click <strong>Solve with IDA*</strong>{" "}
+                using Manhattan + Linear Conflict (memory-efficient O(d) iterative deepening search).
+              </p>
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-2 text-center font-mono text-xs">
+                  <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
+                    <div className="text-[10px] text-slate-400">Optimal Moves</div>
+                    <div className="text-lg font-bold text-emerald-300">{res15.solution_length}</div>
+                  </div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
+                    <div className="text-[10px] text-slate-400">Nodes Expanded</div>
+                    <div className="text-lg font-bold text-cyan-300">
+                      {res15.nodes_expanded.toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
+                    <div className="text-[10px] text-slate-400">Runtime</div>
+                    <div className="text-lg font-bold text-white">{res15.runtime_ms.toFixed(1)} ms</div>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-200">
+                  Step {step15}/{res15.solution_length}: {res15.steps[step15]?.description} ·{" "}
+                  <span className="font-mono text-cyan-300">
+                    g={res15.steps[step15]?.g} h={res15.steps[step15]?.h} f={res15.steps[step15]?.f}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className="btn-secondary !p-2"
+                    onClick={() => {
+                      setPlaying15(false);
+                      setStep15(0);
+                    }}
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary !p-2"
+                    onClick={() => {
+                      setPlaying15(false);
+                      setStep15((p) => Math.max(0, p - 1));
+                    }}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary flex-1"
+                    onClick={() => {
+                      if (step15 >= res15.solution_length) setStep15(0);
+                      setPlaying15((p) => !p);
+                    }}
+                  >
+                    {playing15 ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                    {playing15 ? "Pause" : "Play Solution"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary !p-2"
+                    onClick={() => {
+                      setPlaying15(false);
+                      setStep15((p) => Math.min(res15.solution_length, p + 1));
+                    }}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="font-mono text-[11px] text-slate-400">
+                  Parity check: inversions={res15.inversions} + blankRowFromBottom=
+                  {res15.blank_row_from_bottom} = {res15.inversions + res15.blank_row_from_bottom} (odd ✓)
+                </p>
+              </>
+            )}
           </section>
         </div>
       )}

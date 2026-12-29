@@ -5,6 +5,7 @@ import type {
   HealthStatus,
   MoveExplanation,
   SampleItem,
+  Solve15Result,
   SolveResult,
   SolveStep,
 } from "./types";
@@ -41,6 +42,7 @@ export async function extractBoardImage(
     confidenceThreshold: number;
     corners?: number[][] | null;
     goal?: number[];
+    autoOrient?: boolean;
   }
 ): Promise<ExtractionResult> {
   const form = new FormData();
@@ -49,6 +51,7 @@ export async function extractBoardImage(
   form.append("use_gemini", String(opts.useGemini));
   form.append("include_gradcam", String(opts.includeGradcam));
   form.append("confidence_threshold", String(opts.confidenceThreshold));
+  form.append("auto_orient", String(opts.autoOrient ?? true));
   if (opts.corners && opts.corners.length === 4) {
     form.append("corners_json", JSON.stringify(opts.corners));
   }
@@ -151,4 +154,32 @@ export async function exportSolutionGif(steps: SolveStep[], goal?: number[]): Pr
 
 export async function fetchBenchmarks(): Promise<BenchmarksPayload> {
   return ensureOk<BenchmarksPayload>(await fetch("/api/benchmarks"));
+}
+
+export async function generateBoard15(
+  difficulty: "easy" | "medium" | "hard"
+): Promise<{
+  difficulty: string;
+  board: number[];
+  solvable: boolean;
+  inversions: number;
+  blank_row_from_bottom: number;
+}> {
+  return ensureOk(
+    await fetch("/api/puzzle15/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ difficulty }),
+    })
+  );
+}
+
+export async function solveBoard15(board: number[]): Promise<Solve15Result> {
+  return ensureOk<Solve15Result>(
+    await fetch("/api/puzzle15/solve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ board }),
+    })
+  );
 }

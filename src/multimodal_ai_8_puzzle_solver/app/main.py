@@ -22,16 +22,21 @@ from ..solver import (
     GOAL_STATE,
     HARDEST_31_MOVES,
     SPIRAL_GOAL_STATE,
+    blank_row_from_bottom,
     compare_algorithms,
     count_inversions,
+    count_inversions_15,
     generate_puzzle,
+    generate_puzzle_15,
     generate_unsolvable_puzzle,
     is_solvable,
+    is_solvable_15,
     is_valid_permutation,
     parse_board,
     solve_astar,
     solve_bfs,
     solve_idastar,
+    solve_puzzle_15,
 )
 from ..vision import extract_and_decode_board
 from .gif_export import render_solution_gif
@@ -82,6 +87,15 @@ class GifExportRequest(BaseModel):
     algorithm: str = "astar"
     heuristic: str = "manhattan_linear"
     steps: list[dict[str, Any]] | None = None
+
+
+class Solve15Request(BaseModel):
+    board: list[int] = Field(min_length=16, max_length=16)
+
+
+class Generate15Request(BaseModel):
+    difficulty: str = Field(default="medium", pattern="^(easy|medium|hard)$")
+    seed: int | None = None
 
 
 class AppState:
@@ -183,6 +197,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         confidence_threshold: float | None = Form(None),
         corners_json: str | None = Form(None),
         goal_json: str | None = Form(None),
+        auto_orient: bool = Form(True),
     ) -> dict[str, Any]:
         if not state.classifier.is_ready:
             raise HTTPException(
@@ -237,6 +252,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             use_gemini=use_gemini,
             include_gradcam=include_gradcam,
             goal=target_goal,
+            auto_orient=auto_orient,
         )
         return result.to_dict()
 
@@ -333,6 +349,22 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             media_type="image/gif",
             headers={"Content-Disposition": 'attachment; filename="multimodal-ai-8-puzzle-solution.gif"'},
         )
+
+    @app.post("/api/puzzle15/generate")
+    def generate_15_endpoint(req: Generate15Request) -> dict[str, Any]:
+        steps_map = {"easy": 10, "medium": 16, "hard": 24}
+        board = generate_puzzle_15(scramble_steps=steps_map[req.difficulty], seed=req.seed)
+        return {
+            "difficulty": req.difficulty,
+            "board": board,
+            "solvable": is_solvable_15(board),
+            "inversions": count_inversions_15(board),
+            "blank_row_from_bottom": blank_row_from_bottom(board),
+        }
+
+    @app.post("/api/puzzle15/solve")
+    def solve_15_endpoint(req: Solve15Request) -> dict[str, Any]:
+        return solve_puzzle_15(req.board).to_dict()
 
     @app.get("/api/benchmarks")
     def get_benchmarks() -> dict[str, Any]:
