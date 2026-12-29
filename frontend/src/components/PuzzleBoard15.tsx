@@ -17,7 +17,7 @@ export const PuzzleBoard15: React.FC<PuzzleBoard15Props> = ({
   interactive = false,
   onTileClick,
 }) => {
-  const pad = 10;
+  const pad = 12;
   const gap = 6;
   const inner = size - pad * 2;
   const cell = (inner - gap * 3) / 4;
@@ -28,16 +28,16 @@ export const PuzzleBoard15: React.FC<PuzzleBoard15Props> = ({
 
   return (
     <div
-      className={`relative rounded-2xl border p-2.5 transition-colors duration-300 ${
+      className={`relative rounded-lg border p-3 transition-colors duration-300 ${
         isGoal
-          ? "border-emerald-400/70 bg-emerald-950/30 shadow-lg shadow-emerald-500/15"
-          : "border-slate-700/80 bg-slate-950/85"
+          ? "border-[#5a9c7d]/80 bg-[#0d1612] shadow-[inset_0_0_0_1px_rgba(90,156,125,0.22)]"
+          : "border-[#c9a45c]/35 bg-[#0a090d] shadow-[inset_0_0_0_1px_rgba(201,164,92,0.1)]"
       }`}
       style={{ width: size, height: size }}
     >
       <div className="grid h-full w-full grid-cols-4 grid-rows-4 gap-1.5">
         {Array.from({ length: 16 }).map((_, i) => (
-          <div key={i} className="rounded-lg bg-slate-900/60 ring-1 ring-slate-800/70" />
+          <div key={i} className="rounded bg-[#121016] ring-1 ring-[#25211c]" />
         ))}
       </div>
 
@@ -52,10 +52,11 @@ export const PuzzleBoard15: React.FC<PuzzleBoard15Props> = ({
         const inGoal = GOAL_15[idx] === val;
         const isMoved = movedTile === val;
 
-        let colorCls = "bg-slate-800 border-slate-600/80 text-slate-100";
-        if (isGoal) colorCls = "bg-emerald-500/90 border-emerald-300/70 text-slate-950";
-        else if (isMoved) colorCls = "bg-cyan-500 border-cyan-200/80 text-slate-950";
-        else if (inGoal) colorCls = "bg-emerald-900/55 border-emerald-500/50 text-emerald-100";
+        let colorCls =
+          "bg-[#1d1921] border-[#3d342b] text-[#f4efe6] shadow-[inset_0_1px_0_rgba(244,239,230,0.08)]";
+        if (isGoal) colorCls = "bg-[#4f8f70] border-[#80bda0]/70 text-[#0c120f]";
+        else if (isMoved) colorCls = "bg-[#c9a45c] border-[#e8cfa0] text-[#141009]";
+        else if (inGoal) colorCls = "bg-[#1a2b23] border-[#5a9c7d]/55 text-[#d7eee2]";
 
         return (
           <button
@@ -64,9 +65,9 @@ export const PuzzleBoard15: React.FC<PuzzleBoard15Props> = ({
             disabled={!interactive || !adjacent}
             onClick={() => interactive && adjacent && onTileClick?.(val)}
             style={{ width: cell, height: cell, transform: `translate(${x}px, ${y}px)` }}
-            className={`absolute left-0 top-0 flex items-center justify-center rounded-lg border text-xl font-bold shadow-md transition-all duration-150 ease-out ${colorCls} ${
+            className={`font-display absolute left-0 top-0 flex items-center justify-center rounded border text-2xl font-bold leading-none transition-all duration-150 ease-out ${colorCls} ${
               interactive && adjacent
-                ? "cursor-pointer hover:brightness-115 hover:ring-2 hover:ring-cyan-400/70"
+                ? "cursor-pointer hover:border-[#c9a45c] hover:brightness-110"
                 : "cursor-default"
             }`}
             aria-label={`Tile ${val}`}

@@ -33,15 +33,13 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
   const curX = xFor(activeStep);
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+    <div className="rounded-md border border-[#2c2722] bg-[#0c0b0f] p-3">
       <div className="mb-1 flex items-center justify-between text-[11px]">
-        <span className="font-semibold uppercase tracking-wider text-slate-400">
-          Heuristic Trace
-        </span>
-        <div className="flex items-center gap-3 font-mono text-[10px]">
-          <span className="text-cyan-400">● g(n)</span>
-          <span className="text-emerald-400">● h(n)</span>
-          <span className="text-amber-400">● f(n)=g+h</span>
+        <span className="font-medium text-[#9e9587]">Heuristic trace</span>
+        <div className="flex items-center gap-3 text-[10px] tabular-nums">
+          <span className="text-[#d9cfc0]">● g(n)</span>
+          <span className="text-[#6db594]">● h(n)</span>
+          <span className="text-[#c9a45c]">● f(n)=g+h</span>
         </div>
       </div>
       <svg viewBox={`0 0 ${w} ${h}`} className="w-full cursor-pointer">
@@ -50,24 +48,24 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
           const y = yFor(val);
           return (
             <g key={t}>
-              <line x1={padL} x2={w - padR} y1={y} y2={y} stroke="#1e293b" strokeWidth="1" />
-              <text x={padL - 5} y={y + 3} textAnchor="end" fill="#64748b" fontSize="9">
+              <line x1={padL} x2={w - padR} y1={y} y2={y} stroke="#26221d" strokeWidth="1" />
+              <text x={padL - 5} y={y + 3} textAnchor="end" fill="#82796d" fontSize="9">
                 {val}
               </text>
             </g>
           );
         })}
-        <path d={pathFor((s) => s.f)} fill="none" stroke="#f59e0b" strokeWidth="2" />
-        <path d={pathFor((s) => s.g)} fill="none" stroke="#22d3ee" strokeWidth="1.8" />
-        <path d={pathFor((s) => s.h)} fill="none" stroke="#10b981" strokeWidth="1.8" />
+        <path d={pathFor((s) => s.f)} fill="none" stroke="#c9a45c" strokeWidth="2" />
+        <path d={pathFor((s) => s.g)} fill="none" stroke="#d9cfc0" strokeWidth="1.6" strokeOpacity="0.85" />
+        <path d={pathFor((s) => s.h)} fill="none" stroke="#6db594" strokeWidth="1.8" />
         <line
           x1={curX}
           x2={curX}
           y1={padT}
           y2={h - padB}
-          stroke="#f8fafc"
+          stroke="#f4efe6"
           strokeDasharray="3 3"
-          strokeOpacity="0.6"
+          strokeOpacity="0.55"
         />
         {steps.map((s, i) => (
           <circle
@@ -75,14 +73,14 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
             cx={xFor(i)}
             cy={yFor(s.h)}
             r={i === activeStep ? 4.2 : 2.3}
-            fill={i === activeStep ? "#f8fafc" : "#10b981"}
+            fill={i === activeStep ? "#f4efe6" : "#6db594"}
             onClick={() => onSelectStep(i)}
           />
         ))}
-        <text x={padL} y={h - 5} fill="#64748b" fontSize="9">
+        <text x={padL} y={h - 5} fill="#82796d" fontSize="9">
           step 0
         </text>
-        <text x={w - padR} y={h - 5} textAnchor="end" fill="#64748b" fontSize="9">
+        <text x={w - padR} y={h - 5} textAnchor="end" fill="#82796d" fontSize="9">
           step {steps.length - 1}
         </text>
       </svg>
