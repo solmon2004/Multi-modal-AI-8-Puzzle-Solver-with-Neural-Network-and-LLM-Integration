@@ -1,5 +1,7 @@
 # Multi-modal AI 8-Puzzle Solver with Neural Network and LLM Integration
 
+**Live Demo:** https://multimodal-ai-8-puzzle-solver.onrender.com · **Weights:** [v1.0.0 Release](https://github.com/solmon2004/Multi-modal-AI-8-Puzzle-Solver-with-Neural-Network-and-LLM-Integration/releases/tag/v1.0.0)
+
 ![End-to-End Multi-modal AI 8-Puzzle Solver Demo](docs/demo/solution_demo.gif)
 
 A neuro-symbolic 8-Puzzle (and 4×4 15-Puzzle) solver combining a custom **PyTorch multi-domain digit classifier**, **OpenCV perspective rectification + automatic 0°/90°/180°/270° orientation detection**, **temperature-calibrated confidence gating**, **Gemini multimodal orchestration**, and **deterministic optimal search** (`BFS`, `A*`, `IDA*`) with an interactive **FastAPI + React** visualization studio.
