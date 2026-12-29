@@ -28,16 +28,14 @@ export const PuzzleBoard15: React.FC<PuzzleBoard15Props> = ({
 
   return (
     <div
-      className={`relative rounded-lg border p-3 transition-colors duration-300 ${
-        isGoal
-          ? "border-[#5a9c7d]/80 bg-[#0d1612] shadow-[inset_0_0_0_1px_rgba(90,156,125,0.22)]"
-          : "border-[#c9a45c]/35 bg-[#0a090d] shadow-[inset_0_0_0_1px_rgba(201,164,92,0.1)]"
+      className={`relative rounded-xl border p-3 transition-colors duration-300 ${
+        isGoal ? "border-emerald-300 bg-emerald-50" : "border-slate-200 bg-slate-100"
       }`}
       style={{ width: size, height: size }}
     >
       <div className="grid h-full w-full grid-cols-4 grid-rows-4 gap-1.5">
         {Array.from({ length: 16 }).map((_, i) => (
-          <div key={i} className="rounded bg-[#121016] ring-1 ring-[#25211c]" />
+          <div key={i} className="rounded-md bg-slate-200/60" />
         ))}
       </div>
 
@@ -52,11 +50,10 @@ export const PuzzleBoard15: React.FC<PuzzleBoard15Props> = ({
         const inGoal = GOAL_15[idx] === val;
         const isMoved = movedTile === val;
 
-        let colorCls =
-          "bg-[#1d1921] border-[#3d342b] text-[#f4efe6] shadow-[inset_0_1px_0_rgba(244,239,230,0.08)]";
-        if (isGoal) colorCls = "bg-[#4f8f70] border-[#80bda0]/70 text-[#0c120f]";
-        else if (isMoved) colorCls = "bg-[#c9a45c] border-[#e8cfa0] text-[#141009]";
-        else if (inGoal) colorCls = "bg-[#1a2b23] border-[#5a9c7d]/55 text-[#d7eee2]";
+        let colorCls = "bg-white border-slate-200 text-slate-900 shadow-[0_2px_0_#cbd5e1]";
+        if (isGoal) colorCls = "bg-emerald-600 border-emerald-700 text-white shadow-[0_2px_0_#047857]";
+        else if (isMoved) colorCls = "bg-blue-700 border-blue-800 text-white shadow-[0_2px_0_#1e3a8a]";
+        else if (inGoal) colorCls = "bg-emerald-50 border-emerald-200 text-emerald-900 shadow-[0_2px_0_#a7f3d0]";
 
         return (
           <button
@@ -65,9 +62,9 @@ export const PuzzleBoard15: React.FC<PuzzleBoard15Props> = ({
             disabled={!interactive || !adjacent}
             onClick={() => interactive && adjacent && onTileClick?.(val)}
             style={{ width: cell, height: cell, transform: `translate(${x}px, ${y}px)` }}
-            className={`font-display absolute left-0 top-0 flex items-center justify-center rounded border text-2xl font-bold leading-none transition-all duration-150 ease-out ${colorCls} ${
+            className={`absolute left-0 top-0 flex items-center justify-center rounded-md border text-xl font-bold tabular-nums transition-all duration-150 ease-out ${colorCls} ${
               interactive && adjacent
-                ? "cursor-pointer hover:border-[#c9a45c] hover:brightness-110"
+                ? "cursor-pointer hover:border-blue-500 hover:bg-blue-50/40"
                 : "cursor-default"
             }`}
             aria-label={`Tile ${val}`}

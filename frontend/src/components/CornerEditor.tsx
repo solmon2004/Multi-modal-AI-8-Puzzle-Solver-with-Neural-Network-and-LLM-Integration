@@ -33,7 +33,7 @@ export const CornerEditor: React.FC<CornerEditorProps> = ({
   const r = Math.max(7, Math.round(Math.max(imageWidth, imageHeight) * 0.025));
 
   return (
-    <div className="relative overflow-hidden rounded-md border border-[#322c26] bg-[#0c0b0f]">
+    <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
       <svg
         ref={svgRef}
         viewBox={`0 0 ${imageWidth} ${imageHeight}`}
@@ -45,8 +45,8 @@ export const CornerEditor: React.FC<CornerEditorProps> = ({
         <image href={imageUrl} x={0} y={0} width={imageWidth} height={imageHeight} />
         <polygon
           points={pointsAttr}
-          fill="rgba(201, 164, 92, 0.14)"
-          stroke="#c9a45c"
+          fill="rgba(29, 78, 216, 0.14)"
+          stroke="#1d4ed8"
           strokeWidth={Math.max(2, imageWidth * 0.008)}
         />
         {corners.map((pt, idx) => (
@@ -62,15 +62,15 @@ export const CornerEditor: React.FC<CornerEditorProps> = ({
               cx={pt[0]}
               cy={pt[1]}
               r={r}
-              fill="#c9a45c"
-              stroke="#f4efe6"
+              fill="#1d4ed8"
+              stroke="#ffffff"
               strokeWidth={Math.max(2, r * 0.28)}
             />
             <text
               x={pt[0]}
               y={pt[1] + r * 0.36}
               textAnchor="middle"
-              fill="#120f0a"
+              fill="#ffffff"
               fontSize={r * 0.9}
               fontWeight="bold"
             >

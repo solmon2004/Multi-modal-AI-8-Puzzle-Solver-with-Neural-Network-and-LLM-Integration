@@ -42,16 +42,16 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
 
   return (
     <div
-      className={`relative rounded-lg border p-3 transition-colors duration-300 ${
+      className={`relative rounded-xl border p-3 transition-colors duration-300 ${
         isGoal
-          ? "border-[#5a9c7d]/80 bg-[#0d1612] shadow-[inset_0_0_0_1px_rgba(90,156,125,0.22)]"
-          : "border-[#c9a45c]/35 bg-[#0a090d] shadow-[inset_0_0_0_1px_rgba(201,164,92,0.1)]"
+          ? "border-emerald-300 bg-emerald-50"
+          : "border-slate-200 bg-slate-100"
       }`}
       style={{ width: size, height: size }}
     >
       <div className="grid h-full w-full grid-cols-3 grid-rows-3 gap-2">
         {Array.from({ length: 9 }).map((_, i) => (
-          <div key={i} className="rounded-md bg-[#121016] ring-1 ring-[#25211c]" />
+          <div key={i} className="rounded-lg bg-slate-200/60" />
         ))}
       </div>
 
@@ -66,14 +66,13 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
         const adjacent = Math.abs(r - blankR) + Math.abs(c - blankC) === 1;
         const isMoved = movedTile === val;
 
-        let colorCls =
-          "bg-[#1d1921] border-[#3d342b] text-[#f4efe6] shadow-[inset_0_1px_0_rgba(244,239,230,0.08)]";
+        let colorCls = "bg-white border-slate-200 text-slate-900 shadow-[0_2px_0_#cbd5e1]";
         if (isGoal) {
-          colorCls = "bg-[#4f8f70] border-[#80bda0]/70 text-[#0c120f]";
+          colorCls = "bg-emerald-600 border-emerald-700 text-white shadow-[0_2px_0_#047857]";
         } else if (isMoved) {
-          colorCls = "bg-[#c9a45c] border-[#e8cfa0] text-[#141009]";
+          colorCls = "bg-blue-700 border-blue-800 text-white shadow-[0_2px_0_#1e3a8a]";
         } else if (dist === 0) {
-          colorCls = "bg-[#1a2b23] border-[#5a9c7d]/55 text-[#d7eee2]";
+          colorCls = "bg-emerald-50 border-emerald-200 text-emerald-900 shadow-[0_2px_0_#a7f3d0]";
         }
 
         return (
@@ -87,9 +86,9 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
               height: cell,
               transform: `translate(${x}px, ${y}px)`,
             }}
-            className={`font-display absolute left-0 top-0 flex flex-col items-center justify-center rounded-md border text-[2.2rem] font-bold leading-none transition-all duration-200 ease-out ${colorCls} ${
+            className={`absolute left-0 top-0 flex flex-col items-center justify-center rounded-lg border text-3xl font-bold tabular-nums transition-all duration-200 ease-out ${colorCls} ${
               interactive && adjacent
-                ? "cursor-pointer hover:border-[#c9a45c] hover:brightness-110"
+                ? "cursor-pointer hover:border-blue-500 hover:bg-blue-50/40"
                 : "cursor-default"
             }`}
             aria-label={`Tile ${val}`}
@@ -97,8 +96,8 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
             <span>{val}</span>
             {showDistances && !isGoal && (
               <span
-                className={`font-sans absolute bottom-1.5 right-2 text-[10px] font-medium tabular-nums ${
-                  isMoved ? "text-[#1e170c]" : dist === 0 ? "text-[#8cc8aa]" : "text-[#9e9587]"
+                className={`absolute bottom-1 right-1.5 text-[10px] font-medium tabular-nums ${
+                  isMoved ? "text-blue-100" : dist === 0 ? "text-emerald-700" : "text-slate-400"
                 }`}
               >
                 d={dist}
