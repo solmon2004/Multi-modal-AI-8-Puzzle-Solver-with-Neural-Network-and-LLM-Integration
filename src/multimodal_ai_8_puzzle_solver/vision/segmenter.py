@@ -33,8 +33,8 @@ def _center_digit_mnist_style(binary_fg: np.ndarray, gray_fg: np.ndarray, out_si
     if len(xs) == 0:
         return np.zeros((out_size, out_size), dtype=np.uint8)
 
-    x0, x1 = int(xs.min()), int(xs.max()) + 1
-    y0, y1 = int(ys.min()), int(ys.max()) + 1
+    x0, x1 = int(np.min(xs)), int(np.max(xs)) + 1
+    y0, y1 = int(np.min(ys)), int(np.max(ys)) + 1
     crop = gray_fg[y0:y1, x0:x1]
     ch, cw = crop.shape
     if ch == 0 or cw == 0:

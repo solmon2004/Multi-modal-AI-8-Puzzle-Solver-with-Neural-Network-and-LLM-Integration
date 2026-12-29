@@ -94,7 +94,7 @@ class TileClassifier:
     def predict_logits(self, batch_tiles: np.ndarray) -> np.ndarray:
         """Accept uint8 or float32 array `(N, 28, 28)` and return raw logits `(N, 9)`."""
         arr = batch_tiles.astype(np.float32)
-        if arr.max() > 1.5:
+        if arr.size and float(np.max(arr)) > 1.5:
             arr = arr / 255.0
         if arr.ndim == 3:
             arr = arr[:, None, :, :]

@@ -303,6 +303,8 @@ export default function App() {
         conflict_after: cur.linear_conflicts,
       });
       setStepNote(note);
+    } catch (err) {
+      setVisionError(err instanceof Error ? err.message : "Failed to explain move.");
     } finally {
       setExplaining(false);
     }
@@ -319,6 +321,8 @@ export default function App() {
       a.download = "multimodal-ai-8-puzzle-solution.gif";
       a.click();
       URL.revokeObjectURL(url);
+    } catch (err) {
+      setVisionError(err instanceof Error ? err.message : "Failed to export GIF.");
     } finally {
       setExportingGif(false);
     }
@@ -354,11 +358,16 @@ export default function App() {
   };
 
   const handleGenerate = async (diff: "easy" | "medium" | "hard" | "worst31" | "unsolvable") => {
-    const res = await generateBoard(diff);
-    setPlayBoard(res.board);
-    setPlayMoves(0);
-    if (tab === "vision") {
-      await runSolve(res.board);
+    setVisionError(null);
+    try {
+      const res = await generateBoard(diff);
+      setPlayBoard(res.board);
+      setPlayMoves(0);
+      if (tab === "vision") {
+        await runSolve(res.board);
+      }
+    } catch (err) {
+      setVisionError(err instanceof Error ? err.message : "Failed to generate puzzle.");
     }
   };
 
@@ -1202,6 +1211,85 @@ export default function App() {
             </div>
           ) : (
             <>
+              {benchmarks.summary.calibration && (
+                <section className="panel p-5">
+                  <h2 className="mb-3 text-sm font-semibold text-white">
+                    Calibration & ONNX Deployment ({benchmarks.summary.calibration.model_name})
+                  </h2>
+                  <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-5">
+                    <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                      <div className="text-slate-400">Temperature (T)</div>
+                      <div className="mt-1 font-mono text-base font-bold text-cyan-300">
+                        {benchmarks.summary.calibration.temperature.toFixed(4)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                      <div className="text-slate-400">ECE (before → after)</div>
+                      <div className="mt-1 font-mono text-sm font-bold text-emerald-300">
+                        {benchmarks.summary.calibration.ece_before.toFixed(4)} →{" "}
+                        {benchmarks.summary.calibration.ece_after.toFixed(4)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                      <div className="text-slate-400">ONNX Size</div>
+                      <div className="mt-1 font-mono text-base font-bold text-white">
+                        {benchmarks.summary.calibration.onnx_size_mb} MB
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                      <div className="text-slate-400">9-Tile Latency (CPU)</div>
+                      <div className="mt-1 font-mono text-sm font-bold text-cyan-300">
+                        {benchmarks.summary.calibration.onnx_latency_9tiles_ms} ms (PT:{" "}
+                        {benchmarks.summary.calibration.pt_latency_9tiles_ms} ms)
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                      <div className="text-slate-400">ONNX Parity</div>
+                      <div className="mt-1 font-mono text-sm font-bold text-emerald-300">
+                        {benchmarks.summary.calibration.parity.passed ? "PASS" : "FAIL"} (Δ{" "}
+                        {benchmarks.summary.calibration.parity.max_abs_diff})
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {benchmarks.summary.decoders.real_photo_ood.length > 0 && (
+                <section className="panel p-5">
+                  <h2 className="mb-3 text-sm font-semibold text-white">
+                    Real-World Web OOD Boards (Unseen Public Diagrams)
+                  </h2>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left font-mono text-xs">
+                      <thead className="border-b border-slate-800 text-slate-400">
+                        <tr>
+                          <th className="py-2 pr-3">Decoder</th>
+                          <th className="py-2 text-right">Boards</th>
+                          <th className="py-2 text-right">Tile Acc</th>
+                          <th className="py-2 text-right">Exact Board</th>
+                          <th className="py-2 text-right">Gemini Esc.</th>
+                          <th className="py-2 text-right">Latency (ms)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {benchmarks.summary.decoders.real_photo_ood.map((d) => (
+                          <tr key={d.decoder}>
+                            <td className="py-2 pr-3 text-cyan-300">{d.decoder}</td>
+                            <td className="py-2 text-right">{d.boards}</td>
+                            <td className="py-2 text-right">{(d.tile_accuracy * 100).toFixed(2)}%</td>
+                            <td className="py-2 text-right text-emerald-300">
+                              {(d.full_board_exact_match * 100).toFixed(2)}%
+                            </td>
+                            <td className="py-2 text-right">{(d.escalation_rate * 100).toFixed(1)}%</td>
+                            <td className="py-2 text-right">{d.avg_latency_ms}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+
               {benchmarks.summary.models.length > 0 && (
                 <section className="panel p-5">
                   <h2 className="mb-3 text-sm font-semibold text-white">
@@ -1304,6 +1392,44 @@ export default function App() {
                             <td className="py-2 text-right">{row.avg_latency_ms}</td>
                           </tr>
                         ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+
+              {benchmarks.summary.solvers.some((s) => s.depth === 20) && (
+                <section className="panel p-5">
+                  <h2 className="mb-3 text-sm font-semibold text-white">
+                    4. Search Engine Efficiency (Depth 20)
+                  </h2>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left font-mono text-xs">
+                      <thead className="border-b border-slate-800 text-slate-400">
+                        <tr>
+                          <th className="py-2 pr-3">Algorithm</th>
+                          <th className="py-2 text-right">Solve Rate</th>
+                          <th className="py-2 text-right">Avg Nodes Expanded</th>
+                          <th className="py-2 text-right">Avg Runtime (ms)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {benchmarks.summary.solvers
+                          .filter((s) => s.depth === 20)
+                          .map((s) => (
+                            <tr key={s.algorithm}>
+                              <td className="py-2 pr-3 text-cyan-300">{s.algorithm}</td>
+                              <td className="py-2 text-right">{(s.solve_rate * 100).toFixed(0)}%</td>
+                              <td className="py-2 text-right text-emerald-300">
+                                {s.avg_nodes_expanded !== null
+                                  ? s.avg_nodes_expanded.toLocaleString()
+                                  : "limit"}
+                              </td>
+                              <td className="py-2 text-right">
+                                {s.avg_runtime_ms !== null ? s.avg_runtime_ms.toFixed(3) : "limit"}
+                              </td>
+                            </tr>
+                          ))}
                       </tbody>
                     </table>
                   </div>

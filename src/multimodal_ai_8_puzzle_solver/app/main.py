@@ -183,9 +183,12 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
                 status_code=503,
                 detail="Trained classifier weights not found under models/. Run Colab notebook or scripts/train.py first.",
             )
+        max_upload_bytes = 15 * 1024 * 1024
         raw = await file.read()
         if not raw:
             raise HTTPException(status_code=400, detail="Uploaded image is empty.")
+        if len(raw) > max_upload_bytes:
+            raise HTTPException(status_code=413, detail="Uploaded image exceeds the 15 MB limit.")
         arr = np.frombuffer(raw, dtype=np.uint8)
         image_bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
         if image_bgr is None:

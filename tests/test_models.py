@@ -54,7 +54,7 @@ def test_gradcam_and_onnx_parity(tmp_path: Path) -> None:
     inp = torch.rand(1, 1, 28, 28)
     heat = cam.generate(inp, target_class=3)
     assert heat.shape == (28, 28)
-    assert float(heat.min()) >= 0.0 and float(heat.max()) <= 1.0001
+    assert float(np.min(heat)) >= 0.0 and float(np.max(heat)) <= 1.0001
 
     onnx_path = tmp_path / "test_cnn.onnx"
     export_to_onnx(model, onnx_path)

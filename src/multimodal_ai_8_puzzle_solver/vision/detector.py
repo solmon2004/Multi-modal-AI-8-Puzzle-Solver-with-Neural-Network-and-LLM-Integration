@@ -69,7 +69,7 @@ def _grid_evidence_score(gray: np.ndarray, quad: np.ndarray) -> float:
         strip = edges[:, max(0, pos - band) : pos + band + 1] if vertical else edges[max(0, pos - band) : pos + band + 1, :]
         # Peak column/row response handles slight perspective bow or thick frames.
         profile = strip.mean(axis=0) if vertical else strip.mean(axis=1)
-        return float(profile.max()) if profile.size else 0.0
+        return float(np.max(profile)) if profile.size else 0.0
 
     interior_score = 0.25 * (
         _line_mean(size // 3, True)
@@ -139,10 +139,10 @@ def _detect_via_contour(gray: np.ndarray) -> np.ndarray | None:
         area_ratio = float(cv2.contourArea(q)) / img_area
         # Slightly penalize quads touching the outer canvas border (often background/desk crop).
         touches_border = (
-            float(q[:, 0].min()) <= 2.0
-            or float(q[:, 1].min()) <= 2.0
-            or float(q[:, 0].max()) >= (w - 3.0)
-            or float(q[:, 1].max()) >= (h - 3.0)
+            float(np.min(q[:, 0])) <= 2.0
+            or float(np.min(q[:, 1])) <= 2.0
+            or float(np.max(q[:, 0])) >= (w - 3.0)
+            or float(np.max(q[:, 1])) >= (h - 3.0)
         )
         border_penalty = 0.25 if touches_border else 0.0
         return grid_score + 0.12 * area_ratio - border_penalty

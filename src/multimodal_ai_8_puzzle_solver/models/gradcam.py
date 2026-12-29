@@ -70,7 +70,7 @@ class GradCAM:
             weights = self._gradients.mean(dim=(2, 3), keepdim=True)
             cam = torch.relu((weights * self._activations).sum(dim=1, keepdim=False))[0]
             cam_np = cam.cpu().numpy().astype(np.float32)
-            max_val = float(cam_np.max())
+            max_val = float(np.max(cam_np))
             if max_val > 1e-8:
                 cam_np /= max_val
             return cv2.resize(cam_np, (inp.shape[-1], inp.shape[-2]), interpolation=cv2.INTER_LINEAR)
