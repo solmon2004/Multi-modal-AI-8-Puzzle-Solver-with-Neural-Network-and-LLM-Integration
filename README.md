@@ -89,7 +89,7 @@ Open `http://localhost:8000`.
 
 ### 4. One-Click Cloud Deployment (Render / Hugging Face Spaces)
 
-The container honors `${PORT:-8000}` and runs fast on free CPU tiers using the `0.567 MB` ONNX model:
+The container honors `${PORT:-8000}`, automatically downloads the `v1.0.0` model weights during build when `models/best_model.onnx` is not present locally, and runs fast on free CPU tiers using the `0.567 MB` ONNX model:
 
 - **Render**: Connect this repository and deploy directly from [render.yaml](render.yaml) (set `GEMINI_API_KEY` in the Render dashboard).
 - **Hugging Face Spaces**: Create a Docker Space, point to this repo, and add `GEMINI_API_KEY` under Space Secrets (automatically binds port `7860`).
