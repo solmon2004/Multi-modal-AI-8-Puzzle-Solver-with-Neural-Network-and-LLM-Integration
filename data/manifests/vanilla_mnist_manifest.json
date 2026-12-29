@@ -1,0 +1,83 @@
+{
+  "name": "vanilla_mnist",
+  "seed": 42,
+  "num_classes": 9,
+  "label_map": {
+    "0": "blank",
+    "1": "1",
+    "2": "2",
+    "3": "3",
+    "4": "4",
+    "5": "5",
+    "6": "6",
+    "7": "7",
+    "8": "8"
+  },
+  "npz_path": "/content/multimodal-ai-8-puzzle-solver/data/processed/vanilla_mnist_dataset.npz",
+  "sha256": "e907bbd1f23a220c961c9d61c272499e459669a98a8577fee9a4acc6b7beef3b",
+  "splits": {
+    "train": {
+      "total": 39500,
+      "class_counts": {
+        "0": 3500,
+        "1": 4500,
+        "2": 4500,
+        "3": 4500,
+        "4": 4500,
+        "5": 4500,
+        "6": 4500,
+        "7": 4500,
+        "8": 4500
+      },
+      "domain_counts": {
+        "mnist": 36000,
+        "blank": 3500,
+        "printed": 0
+      }
+    },
+    "val": {
+      "total": 7599,
+      "class_counts": {
+        "0": 600,
+        "1": 900,
+        "2": 900,
+        "3": 900,
+        "4": 817,
+        "5": 847,
+        "6": 884,
+        "7": 900,
+        "8": 851
+      },
+      "domain_counts": {
+        "mnist": 6999,
+        "blank": 600,
+        "printed": 0
+      }
+    },
+    "test": {
+      "total": 7200,
+      "class_counts": {
+        "0": 800,
+        "1": 800,
+        "2": 800,
+        "3": 800,
+        "4": 800,
+        "5": 800,
+        "6": 800,
+        "7": 800,
+        "8": 800
+      },
+      "domain_counts": {
+        "mnist": 6400,
+        "blank": 800,
+        "printed": 0
+      }
+    }
+  },
+  "fonts": {
+    "train": [],
+    "val": [],
+    "test": []
+  },
+  "leakage_policy": "Official MNIST train/test splits strictly separated; val split carved from official train indices only; synthetic font families disjoint across train/val/test."
+}

@@ -1,0 +1,166 @@
+{
+  "name": "multidomain",
+  "seed": 42,
+  "num_classes": 9,
+  "label_map": {
+    "0": "blank",
+    "1": "1",
+    "2": "2",
+    "3": "3",
+    "4": "4",
+    "5": "5",
+    "6": "6",
+    "7": "7",
+    "8": "8"
+  },
+  "npz_path": "/content/multimodal-ai-8-puzzle-solver/data/processed/multidomain_dataset.npz",
+  "sha256": "171f2728059e1b85b36cee13f7123b52918c8660ffec64a2ecf389e2599e3873",
+  "splits": {
+    "train": {
+      "total": 58700,
+      "class_counts": {
+        "0": 3500,
+        "1": 6900,
+        "2": 6900,
+        "3": 6900,
+        "4": 6900,
+        "5": 6900,
+        "6": 6900,
+        "7": 6900,
+        "8": 6900
+      },
+      "domain_counts": {
+        "mnist": 36000,
+        "blank": 3500,
+        "printed": 19200
+      }
+    },
+    "val": {
+      "total": 10799,
+      "class_counts": {
+        "0": 600,
+        "1": 1300,
+        "2": 1300,
+        "3": 1300,
+        "4": 1217,
+        "5": 1247,
+        "6": 1284,
+        "7": 1300,
+        "8": 1251
+      },
+      "domain_counts": {
+        "mnist": 6999,
+        "blank": 600,
+        "printed": 3200
+      }
+    },
+    "test": {
+      "total": 11200,
+      "class_counts": {
+        "0": 800,
+        "1": 1300,
+        "2": 1300,
+        "3": 1300,
+        "4": 1300,
+        "5": 1300,
+        "6": 1300,
+        "7": 1300,
+        "8": 1300
+      },
+      "domain_counts": {
+        "mnist": 6400,
+        "blank": 800,
+        "printed": 4000
+      }
+    }
+  },
+  "fonts": {
+    "train": [
+      "FreeSerifBoldItalic.ttf",
+      "DejaVuSerif-Bold.ttf",
+      "DejaVuSerif.ttf",
+      "Humor-Sans.ttf",
+      "NotoSansDisplay-Bold.ttf",
+      "NotoSansDisplay-Italic.ttf",
+      "NotoSansDisplay-Regular.ttf",
+      "NotoSansTelugu-Bold.ttf",
+      "NotoSansTelugu-Regular.ttf",
+      "NotoMono-Regular.ttf",
+      "NotoSerifBengali-Bold.ttf",
+      "NotoSerifBengali-Regular.ttf",
+      "NotoSansDevanagari-Bold.ttf",
+      "NotoSansDevanagari-Regular.ttf",
+      "FreeMono.ttf",
+      "FreeMonoBold.ttf",
+      "FreeMonoOblique.ttf",
+      "NotoSansMono-Bold.ttf",
+      "NotoSansMono-Regular.ttf",
+      "NotoSansArabic-Bold.ttf",
+      "NotoSansArabic-Regular.ttf",
+      "LiberationMono-Bold.ttf",
+      "LiberationMono-Italic.ttf",
+      "LiberationMono-Regular.ttf",
+      "NotoSansGurmukhi-Bold.ttf",
+      "NotoSansGurmukhi-Regular.ttf",
+      "NotoSans-Bold.ttf",
+      "NotoSans-Italic.ttf",
+      "NotoSans-Regular.ttf",
+      "LiberationMono-BoldItalic.ttf",
+      "NotoSans-BoldItalic.ttf",
+      "NotoSansSinhala-Bold.ttf",
+      "NotoSansSinhala-Regular.ttf",
+      "NotoSansTamil-Bold.ttf",
+      "NotoSansTamil-Regular.ttf",
+      "NotoSansMath-Regular.ttf",
+      "LiberationSans-Bold.ttf",
+      "LiberationSans-Italic.ttf",
+      "LiberationSans-Regular.ttf",
+      "NotoSansBengali-Bold.ttf",
+      "NotoSansBengali-Regular.ttf",
+      "NotoNastaliqUrdu-Bold.ttf",
+      "NotoNastaliqUrdu-Regular.ttf",
+      "NotoSansGujarati-Bold.ttf",
+      "NotoSansGujarati-Regular.ttf",
+      "NotoSerif-Bold.ttf",
+      "NotoSerif-Italic.ttf",
+      "NotoSerif-Regular.ttf",
+      "NotoSansKannada-Bold.ttf",
+      "NotoSansKannada-Regular.ttf",
+      "NotoNaskhArabic-Bold.ttf",
+      "NotoNaskhArabic-Regular.ttf",
+      "LiberationSerif-BoldItalic.ttf",
+      "NotoSerifDevanagari-Bold.ttf",
+      "NotoSansOriya-Bold.ttf",
+      "NotoSansOriya-Regular.ttf"
+    ],
+    "val": [
+      "NotoSansMalayalam-Bold.ttf",
+      "NotoSansMalayalam-Regular.ttf",
+      "DejaVuSans-Bold.ttf",
+      "DejaVuSans.ttf",
+      "DejaVuSansMono-BoldOblique.ttf",
+      "NotoSansDisplay-BoldItalic.ttf",
+      "FreeMonoBoldOblique.ttf",
+      "FreeSans.ttf",
+      "FreeSansBold.ttf",
+      "FreeSansOblique.ttf"
+    ],
+    "test": [
+      "FreeSerif.ttf",
+      "FreeSerifBold.ttf",
+      "FreeSerifItalic.ttf",
+      "LiberationSans-BoldItalic.ttf",
+      "LiberationSerif-Bold.ttf",
+      "LiberationSerif-Italic.ttf",
+      "LiberationSerif-Regular.ttf",
+      "NotoKufiArabic-Bold.ttf",
+      "NotoKufiArabic-Regular.ttf",
+      "DejaVuSansMono-Bold.ttf",
+      "DejaVuSansMono-Oblique.ttf",
+      "DejaVuSansMono.ttf",
+      "FreeSansBoldOblique.ttf",
+      "NotoSerif-BoldItalic.ttf"
+    ]
+  },
+  "leakage_policy": "Official MNIST train/test splits strictly separated; val split carved from official train indices only; synthetic font families disjoint across train/val/test."
+}

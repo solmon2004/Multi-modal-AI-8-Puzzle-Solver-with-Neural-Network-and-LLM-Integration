@@ -1,0 +1,32 @@
+seed: 42
+image_size: 28
+
+mnist:
+  raw_dir: data/raw/mnist
+  val_ratio: 0.15
+  augment_prob: 0.75
+  max_train_per_class: 4500
+  max_test_per_class: 800
+
+printed:
+  train_per_class: 2400
+  val_per_class: 400
+  test_per_class: 500
+  train_font_ratio: 0.70
+  val_font_ratio: 0.15
+
+blank:
+  train_count: 3500
+  val_count: 600
+  test_count: 800
+  include_printed_zero: false
+
+eval_boards:
+  boards_per_tier: 25
+  board_size: 360
+  tiers:
+    - clean_printed
+    - dark_theme
+    - handwritten_mnist
+    - skewed_photo
+    - noisy_shadow

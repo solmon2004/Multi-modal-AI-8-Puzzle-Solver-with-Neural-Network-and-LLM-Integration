@@ -1,0 +1,17 @@
+seed: 42
+batch_size: 128
+num_workers: 0
+learning_rate: 0.0015
+weight_decay: 0.0005
+epochs: 20
+patience: 5
+dropout: 0.25
+calibration_bins: 15
+models:
+  - mlp
+  - cnn
+  - resnet
+default_model: cnn
+output_dir: models
+dataset_path: data/processed/multidomain_dataset.npz
+vanilla_dataset_path: data/processed/vanilla_mnist_dataset.npz

@@ -1,0 +1,4 @@
+{
+  "description": "Drop real smartphone photos or web screenshots of 8-puzzles into this folder and record ground-truth labels here (row-major, 0 = blank tile).",
+  "boards": []
+}

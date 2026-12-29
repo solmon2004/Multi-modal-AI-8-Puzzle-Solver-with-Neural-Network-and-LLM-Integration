@@ -1,0 +1,15 @@
+confidence_threshold: 0.85
+warped_board_size: 288
+tile_margin_ratio: 0.10
+blank_ink_ratio_threshold: 0.015
+blank_std_threshold: 10.0
+max_bfs_nodes: 200000
+max_astar_nodes: 400000
+max_idastar_nodes: 2000000
+gemini:
+  model: gemini-3.5-flash-lite
+  vision_model: gemini-3.5-flash-lite
+  temperature: 0.2
+  max_tool_rounds: 5
+  input_cost_per_1m_usd: 0.15
+  output_cost_per_1m_usd: 0.60

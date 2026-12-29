@@ -1,0 +1,71 @@
+"""Deterministic optimal search engine for the 8-Puzzle."""
+
+from .generator import (
+    HARDEST_31_MOVES,
+    HARDEST_31_STATES,
+    generate_puzzle,
+    generate_puzzle_suite,
+    generate_unsolvable_puzzle,
+)
+from .heuristics import (
+    linear_conflict_count,
+    manhattan_distance,
+    manhattan_linear_conflict,
+    misplaced_tiles,
+    per_tile_manhattan,
+)
+from .search import (
+    SolveResult,
+    SolveStep,
+    compare_algorithms,
+    effective_branching_factor,
+    solve_astar,
+    solve_bfs,
+    solve_idastar,
+)
+from .state import (
+    GOAL_STATE,
+    MOVE_NAMES,
+    BoardState,
+    apply_move,
+    board_to_matrix,
+    board_to_str,
+    count_inversions,
+    is_solvable,
+    is_valid_permutation,
+    matrix_to_board,
+    neighbors,
+    parse_board,
+)
+
+__all__ = [
+    "GOAL_STATE",
+    "HARDEST_31_MOVES",
+    "HARDEST_31_STATES",
+    "MOVE_NAMES",
+    "BoardState",
+    "SolveResult",
+    "SolveStep",
+    "apply_move",
+    "board_to_matrix",
+    "board_to_str",
+    "compare_algorithms",
+    "count_inversions",
+    "effective_branching_factor",
+    "generate_puzzle",
+    "generate_puzzle_suite",
+    "generate_unsolvable_puzzle",
+    "is_solvable",
+    "is_valid_permutation",
+    "linear_conflict_count",
+    "manhattan_distance",
+    "manhattan_linear_conflict",
+    "matrix_to_board",
+    "misplaced_tiles",
+    "neighbors",
+    "parse_board",
+    "per_tile_manhattan",
+    "solve_astar",
+    "solve_bfs",
+    "solve_idastar",
+]

@@ -1,0 +1,41 @@
+{
+  "description": "Six real-world 8-puzzle boards cropped from public web diagrams (blue sans-serif transparent PNGs and low-res 97x99 JPEG textbook grids with line clutter).",
+  "boards": [
+    {
+      "id": "web_blue_start",
+      "filename": "real_blue_start.png",
+      "board": [7, 2, 4, 5, 0, 6, 8, 3, 1],
+      "note": "Blue-tinted sans-serif SVG rasterized onto black margin"
+    },
+    {
+      "id": "web_blue_goal",
+      "filename": "real_blue_goal.png",
+      "board": [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      "note": "Blue-tinted sans-serif SVG rasterized onto black margin"
+    },
+    {
+      "id": "web_textbook_0",
+      "filename": "real_tree_0.png",
+      "board": [2, 8, 3, 1, 6, 4, 7, 0, 5],
+      "note": "97x99 low-res JPEG textbook grid"
+    },
+    {
+      "id": "web_textbook_1",
+      "filename": "real_tree_1.png",
+      "board": [2, 8, 3, 1, 4, 0, 7, 6, 5],
+      "note": "97x99 low-res JPEG textbook grid with diagonal line clutter"
+    },
+    {
+      "id": "web_textbook_2",
+      "filename": "real_tree_2.png",
+      "board": [0, 2, 3, 1, 8, 4, 7, 6, 5],
+      "note": "97x99 low-res JPEG textbook grid with vertical line clutter"
+    },
+    {
+      "id": "web_textbook_3",
+      "filename": "real_tree_3.png",
+      "board": [2, 3, 0, 1, 8, 4, 7, 6, 5],
+      "note": "97x99 low-res JPEG textbook grid with diagonal line clutter"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "checkpoint": "best_model.pt",
+  "model_name": "cnn",
+  "temperature": 0.656402,
+  "ece_before": 0.01565,
+  "ece_after": 0.000728,
+  "onnx_size_mb": 0.567,
+  "pt_latency_9tiles_ms": 7.204,
+  "onnx_latency_9tiles_ms": 3.571,
+  "parity": {
+    "passed": true,
+    "atol": 0.0001,
+    "max_abs_diff": 1.43e-06,
+    "mean_abs_diff": 2e-07
+  }
+}

@@ -1,0 +1,135 @@
+[
+  {
+    "id": "clean_light",
+    "title": "Clean Light Grid",
+    "style": "clean_printed",
+    "filename": "clean_light.png",
+    "board": [
+      1,
+      7,
+      2,
+      5,
+      0,
+      3,
+      4,
+      8,
+      6
+    ],
+    "solvable": true,
+    "source": "synthetic_demo"
+  },
+  {
+    "id": "dark_ui",
+    "title": "Dark Mode UI",
+    "style": "dark_theme",
+    "filename": "dark_ui.png",
+    "board": [
+      2,
+      8,
+      3,
+      1,
+      5,
+      6,
+      0,
+      4,
+      7
+    ],
+    "solvable": true,
+    "source": "synthetic_demo"
+  },
+  {
+    "id": "wooden_classic",
+    "title": "Wooden Tiles",
+    "style": "wood",
+    "filename": "wooden_classic.png",
+    "board": [
+      4,
+      2,
+      3,
+      7,
+      1,
+      6,
+      0,
+      8,
+      5
+    ],
+    "solvable": true,
+    "source": "synthetic_demo"
+  },
+  {
+    "id": "handwritten_mnist",
+    "title": "Handwritten MNIST Board",
+    "style": "handwritten_mnist",
+    "filename": "handwritten_mnist.png",
+    "board": [
+      4,
+      1,
+      2,
+      7,
+      6,
+      3,
+      5,
+      0,
+      8
+    ],
+    "solvable": true,
+    "source": "synthetic_demo"
+  },
+  {
+    "id": "skewed_photo",
+    "title": "Skewed Photo",
+    "style": "skewed_photo",
+    "filename": "skewed_photo.png",
+    "board": [
+      2,
+      0,
+      3,
+      7,
+      4,
+      5,
+      8,
+      1,
+      6
+    ],
+    "solvable": true,
+    "source": "synthetic_demo"
+  },
+  {
+    "id": "noisy_shadow",
+    "title": "Noisy Shadow",
+    "style": "noisy_shadow",
+    "filename": "noisy_shadow.png",
+    "board": [
+      4,
+      1,
+      3,
+      0,
+      8,
+      5,
+      7,
+      6,
+      2
+    ],
+    "solvable": true,
+    "source": "synthetic_demo"
+  },
+  {
+    "id": "unsolvable_parity",
+    "title": "Unsolvable (Odd Parity)",
+    "style": "clean_printed",
+    "filename": "unsolvable_parity.png",
+    "board": [
+      3,
+      4,
+      0,
+      5,
+      1,
+      6,
+      2,
+      7,
+      8
+    ],
+    "solvable": false,
+    "source": "synthetic_demo"
+  }
+]
