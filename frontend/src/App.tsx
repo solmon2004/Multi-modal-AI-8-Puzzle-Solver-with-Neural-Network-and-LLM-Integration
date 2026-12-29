@@ -17,6 +17,7 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  RotateCw,
   Send,
   ShieldAlert,
   Sparkles,
@@ -75,7 +76,9 @@ export default function App() {
   const [benchmarks, setBenchmarks] = useState<BenchmarksPayload | null>(null);
 
   // Vision extraction state
+  const [sourceBlob, setSourceBlob] = useState<Blob | null>(null);
   const [selectedBlob, setSelectedBlob] = useState<Blob | null>(null);
+  const [rotationDeg, setRotationDeg] = useState<number>(0);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [decoderMode, setDecoderMode] = useState<"hybrid" | "hungarian" | "naive">("hybrid");
   const [useGemini, setUseGemini] = useState(true);
@@ -231,11 +234,61 @@ export default function App() {
     [decoderMode, useGemini, confThreshold, targetGoal, solveAlgo, solveHeuristic, runSolve]
   );
 
+  const rotateImageBlob = async (blob: Blob, degrees: number): Promise<Blob> => {
+    const norm = ((degrees % 360) + 360) % 360;
+    if (norm === 0) return blob;
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("Could not decode image for rotation."));
+        el.src = url;
+      });
+      const swap = norm === 90 || norm === 270;
+      const canvas = document.createElement("canvas");
+      canvas.width = swap ? img.naturalHeight : img.naturalWidth;
+      canvas.height = swap ? img.naturalWidth : img.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas context unavailable.");
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate((norm * Math.PI) / 180);
+      ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+      return await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+          (out) => (out ? resolve(out) : reject(new Error("Failed to encode rotated image."))),
+          "image/png"
+        );
+      });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  const handleRotate = async (deltaDeg: number) => {
+    if (!sourceBlob || extracting) return;
+    const nextDeg = (((rotationDeg + deltaDeg) % 360) + 360) % 360;
+    try {
+      const rotated = await rotateImageBlob(sourceBlob, nextDeg);
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setPreviewUrl(URL.createObjectURL(rotated));
+      setSelectedBlob(rotated);
+      setRotationDeg(nextDeg);
+      setManualCorners(null);
+      setEditCorners(false);
+      await runExtraction(rotated, null);
+    } catch (err) {
+      setVisionError(err instanceof Error ? err.message : "Image rotation failed.");
+    }
+  };
+
   const handleFileSelected = (file: File) => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     const url = URL.createObjectURL(file);
     setPreviewUrl(url);
+    setSourceBlob(file);
     setSelectedBlob(file);
+    setRotationDeg(0);
     setManualCorners(null);
     setEditCorners(false);
     void runExtraction(file, null);
@@ -248,7 +301,9 @@ export default function App() {
       const blob = await resp.blob();
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(URL.createObjectURL(blob));
+      setSourceBlob(blob);
       setSelectedBlob(blob);
+      setRotationDeg(0);
       setManualCorners(null);
       setEditCorners(false);
       if (health?.classifier.ready) {
@@ -290,7 +345,11 @@ export default function App() {
       stopWebcam();
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(URL.createObjectURL(blob));
+      setSourceBlob(blob);
       setSelectedBlob(blob);
+      setRotationDeg(0);
+      setManualCorners(null);
+      setEditCorners(false);
       void runExtraction(blob, null);
     }, "image/png");
   };
@@ -622,6 +681,45 @@ export default function App() {
                     Re-run
                   </button>
                 </div>
+
+                {sourceBlob && (
+                  <div className="flex items-center justify-between gap-1.5 border-t border-slate-800/80 pt-2.5 text-xs">
+                    <span className="text-slate-400">
+                      Orientation <span className="font-mono text-slate-500">({rotationDeg}°)</span>
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={extracting}
+                        onClick={() => void handleRotate(-90)}
+                        className="btn-secondary !px-2 !py-1 text-xs"
+                        title="Rotate 90° left"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        -90°
+                      </button>
+                      <button
+                        type="button"
+                        disabled={extracting}
+                        onClick={() => void handleRotate(90)}
+                        className="btn-secondary !px-2 !py-1 text-xs"
+                        title="Rotate 90° right"
+                      >
+                        <RotateCw className="h-3.5 w-3.5" />
+                        +90°
+                      </button>
+                      <button
+                        type="button"
+                        disabled={extracting}
+                        onClick={() => void handleRotate(180)}
+                        className="btn-secondary !px-2 !py-1 text-xs"
+                        title="Flip 180°"
+                      >
+                        180°
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {visionError && (
@@ -634,17 +732,38 @@ export default function App() {
             {/* Detected Board Corner Editor */}
             {previewUrl && extraction && (
               <section className="panel p-4">
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2 flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Board Localization ({extraction.detection_strategy})
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setEditCorners((e) => !e)}
-                    className="text-xs font-medium text-cyan-400 hover:underline"
-                  >
-                    {editCorners ? "Done Adjusting" : "Adjust Corners"}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[10px] text-slate-500">{rotationDeg}°</span>
+                    <button
+                      type="button"
+                      disabled={!sourceBlob || extracting}
+                      onClick={() => void handleRotate(-90)}
+                      title="Rotate 90° counter-clockwise"
+                      className="rounded-md border border-slate-700 bg-slate-800/80 p-1 text-slate-200 transition hover:border-cyan-400/70 hover:text-cyan-200 disabled:opacity-40"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!sourceBlob || extracting}
+                      onClick={() => void handleRotate(90)}
+                      title="Rotate 90° clockwise"
+                      className="rounded-md border border-slate-700 bg-slate-800/80 p-1 text-slate-200 transition hover:border-cyan-400/70 hover:text-cyan-200 disabled:opacity-40"
+                    >
+                      <RotateCw className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditCorners((e) => !e)}
+                      className="text-xs font-medium text-cyan-400 hover:underline"
+                    >
+                      {editCorners ? "Done Adjusting" : "Adjust Corners"}
+                    </button>
+                  </div>
                 </div>
                 {editCorners && manualCorners ? (
                   <div className="space-y-2">
