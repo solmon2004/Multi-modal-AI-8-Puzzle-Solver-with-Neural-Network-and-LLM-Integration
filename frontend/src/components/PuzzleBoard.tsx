@@ -1,9 +1,10 @@
 import React from "react";
 
-const GOAL = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+const DEFAULT_GOAL = [1, 2, 3, 4, 5, 6, 7, 8, 0];
 
 interface PuzzleBoardProps {
   board: number[];
+  goalBoard?: number[];
   size?: number;
   movedTile?: number | null;
   interactive?: boolean;
@@ -11,9 +12,9 @@ interface PuzzleBoardProps {
   showDistances?: boolean;
 }
 
-function tileManhattan(tile: number, idx: number): number {
+function tileManhattan(tile: number, idx: number, goal: number[]): number {
   if (tile === 0) return 0;
-  const gi = GOAL.indexOf(tile);
+  const gi = goal.indexOf(tile);
   const r = Math.floor(idx / 3);
   const c = idx % 3;
   const gr = Math.floor(gi / 3);
@@ -23,6 +24,7 @@ function tileManhattan(tile: number, idx: number): number {
 
 export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
   board,
+  goalBoard = DEFAULT_GOAL,
   size = 276,
   movedTile = null,
   interactive = false,
@@ -33,7 +35,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
   const gap = 8;
   const inner = size - pad * 2;
   const cell = (inner - gap * 2) / 3;
-  const isGoal = GOAL.every((v, i) => board[i] === v);
+  const isGoal = goalBoard.every((v, i) => board[i] === v);
   const blankIdx = board.indexOf(0);
   const blankR = Math.floor(blankIdx / 3);
   const blankC = blankIdx % 3;
@@ -62,7 +64,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
         const c = idx % 3;
         const x = pad + c * (cell + gap);
         const y = pad + r * (cell + gap);
-        const dist = tileManhattan(val, idx);
+        const dist = tileManhattan(val, idx, goalBoard);
         const adjacent = Math.abs(r - blankR) + Math.abs(c - blankC) === 1;
         const isMoved = movedTile === val;
 

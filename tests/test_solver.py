@@ -7,6 +7,7 @@ import pytest
 from multimodal_ai_8_puzzle_solver.solver import (
     GOAL_STATE,
     HARDEST_31_MOVES,
+    SPIRAL_GOAL_STATE,
     apply_move,
     compare_algorithms,
     count_inversions,
@@ -96,3 +97,20 @@ def test_generator_and_comparison() -> None:
 def test_generator_bounds(bad_depth: int) -> None:
     with pytest.raises(ValueError):
         generate_puzzle(bad_depth)
+
+
+def test_spiral_goal_solves_classic_textbook_board() -> None:
+    classic = (2, 8, 3, 1, 6, 4, 7, 0, 5)
+    assert not is_solvable(classic, GOAL_STATE)
+    assert is_solvable(classic, SPIRAL_GOAL_STATE)
+
+    bfs_r = solve_bfs(classic, goal=SPIRAL_GOAL_STATE)
+    ast_r = solve_astar(classic, heuristic="manhattan_linear", goal=SPIRAL_GOAL_STATE)
+    ida_r = solve_idastar(classic, heuristic="manhattan_linear", goal=SPIRAL_GOAL_STATE)
+    assert bfs_r.solved and ast_r.solved and ida_r.solved
+    assert bfs_r.solution_length == ast_r.solution_length == ida_r.solution_length == 5
+    cur = classic
+    for mv in ast_r.moves:
+        cur = apply_move(cur, mv)
+    assert cur == SPIRAL_GOAL_STATE
+    assert ast_r.goal_board == list(SPIRAL_GOAL_STATE)

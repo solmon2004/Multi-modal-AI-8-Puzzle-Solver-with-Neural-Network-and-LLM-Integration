@@ -19,7 +19,9 @@ from ..config import AppSettings, load_settings
 from ..llm import GeminiClient, PuzzleTutor
 from ..models import TileClassifier
 from ..solver import (
+    GOAL_STATE,
     HARDEST_31_MOVES,
+    SPIRAL_GOAL_STATE,
     compare_algorithms,
     count_inversions,
     generate_puzzle,
@@ -37,6 +39,7 @@ from .gif_export import render_solution_gif
 
 class SolveRequest(BaseModel):
     board: list[int] = Field(min_length=9, max_length=9)
+    goal: list[int] | None = Field(default=None, min_length=9, max_length=9)
     algorithm: str = Field(default="astar", pattern="^(bfs|astar|idastar)$")
     heuristic: str = Field(default="manhattan_linear", pattern="^(misplaced|manhattan|manhattan_linear)$")
     compare_all: bool = True
@@ -69,11 +72,13 @@ class ChatTurn(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     board: list[int] = Field(min_length=9, max_length=9)
+    goal: list[int] | None = Field(default=None, min_length=9, max_length=9)
     history: list[ChatTurn] = Field(default_factory=list)
 
 
 class GifExportRequest(BaseModel):
     board: list[int] | None = None
+    goal: list[int] | None = None
     algorithm: str = "astar"
     heuristic: str = "manhattan_linear"
     steps: list[dict[str, Any]] | None = None
@@ -177,6 +182,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         include_gradcam: bool = Form(True),
         confidence_threshold: float | None = Form(None),
         corners_json: str | None = Form(None),
+        goal_json: str | None = Form(None),
     ) -> dict[str, Any]:
         if not state.classifier.is_ready:
             raise HTTPException(
@@ -207,6 +213,15 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         if mode not in {"naive", "hungarian", "hybrid"}:
             raise HTTPException(status_code=400, detail="decoder_mode must be 'naive', 'hungarian', or 'hybrid'.")
 
+        target_goal: list[int] = list(GOAL_STATE)
+        if goal_json:
+            try:
+                parsed_g = json.loads(goal_json)
+                if isinstance(parsed_g, list) and len(parsed_g) == 9 and is_valid_permutation(parsed_g):
+                    target_goal = [int(x) for x in parsed_g]
+            except Exception as exc:
+                raise HTTPException(status_code=400, detail=f"Invalid goal_json: {exc}") from exc
+
         thresh = confidence_threshold if confidence_threshold is not None else cfg.confidence_threshold
         result = extract_and_decode_board(
             image_bgr=image_bgr,
@@ -221,17 +236,19 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             manual_corners=manual_corners,
             use_gemini=use_gemini,
             include_gradcam=include_gradcam,
+            goal=target_goal,
         )
         return result.to_dict()
 
     @app.post("/api/solve")
     def solve_endpoint(req: SolveRequest) -> dict[str, Any]:
+        target_goal = tuple(req.goal) if req.goal is not None else GOAL_STATE
         if req.algorithm == "bfs":
-            result = solve_bfs(req.board, max_nodes=cfg.max_bfs_nodes)
+            result = solve_bfs(req.board, max_nodes=cfg.max_bfs_nodes, goal=target_goal)
         elif req.algorithm == "idastar":
-            result = solve_idastar(req.board, heuristic=req.heuristic, max_nodes=cfg.max_idastar_nodes)
+            result = solve_idastar(req.board, heuristic=req.heuristic, max_nodes=cfg.max_idastar_nodes, goal=target_goal)
         else:
-            result = solve_astar(req.board, heuristic=req.heuristic, max_nodes=cfg.max_astar_nodes)
+            result = solve_astar(req.board, heuristic=req.heuristic, max_nodes=cfg.max_astar_nodes, goal=target_goal)
 
         payload = result.to_dict()
         if req.compare_all and result.solvable:
@@ -240,9 +257,14 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
                 max_bfs_nodes=min(cfg.max_bfs_nodes, 120_000),
                 max_astar_nodes=min(cfg.max_astar_nodes, 300_000),
                 max_idastar_nodes=min(cfg.max_idastar_nodes, 1_500_000),
+                goal=target_goal,
             )
         else:
             payload["comparison"] = []
+        payload["alt_goal_solvable"] = {
+            "standard": is_solvable(req.board, GOAL_STATE),
+            "spiral": is_solvable(req.board, SPIRAL_GOAL_STATE),
+        }
         return payload
 
     @app.post("/api/generate")
@@ -288,23 +310,24 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     @app.post("/api/chat")
     def chat_endpoint(req: ChatRequest) -> dict[str, Any]:
         hist = [{"role": t.role, "content": t.content} for t in req.history]
-        return state.tutor.chat(message=req.message, board=req.board, history=hist)
+        return state.tutor.chat(message=req.message, board=req.board, history=hist, goal=req.goal)
 
     @app.post("/api/export/gif")
     def export_gif(req: GifExportRequest) -> Response:
+        target_goal = tuple(req.goal) if req.goal is not None else GOAL_STATE
         steps = req.steps
         if not steps:
             if not req.board:
                 raise HTTPException(status_code=400, detail="Provide either 'steps' or 'board'.")
             res = (
-                solve_idastar(req.board, heuristic=req.heuristic)
+                solve_idastar(req.board, heuristic=req.heuristic, goal=target_goal)
                 if req.algorithm == "idastar"
-                else solve_astar(req.board, heuristic=req.heuristic)
+                else solve_astar(req.board, heuristic=req.heuristic, goal=target_goal)
             )
             if not res.solved:
                 raise HTTPException(status_code=400, detail=res.error or "Board could not be solved.")
             steps = res.to_dict()["steps"]
-        gif_bytes = render_solution_gif(steps)
+        gif_bytes = render_solution_gif(steps, goal=target_goal)
         return Response(
             content=gif_bytes,
             media_type="image/gif",

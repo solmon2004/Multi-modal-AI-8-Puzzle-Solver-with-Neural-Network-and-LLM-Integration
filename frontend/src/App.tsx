@@ -49,8 +49,13 @@ import type {
 
 type TabId = "vision" | "tutor" | "benchmarks" | "system";
 
+type GoalPreset = "standard" | "spiral";
+
 const DEFAULT_BOARD = [2, 0, 3, 7, 4, 5, 8, 1, 6];
-const GOAL_BOARD = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+const GOAL_PRESETS: Record<GoalPreset, number[]> = {
+  standard: [1, 2, 3, 4, 5, 6, 7, 8, 0],
+  spiral: [1, 2, 3, 8, 0, 4, 7, 6, 5],
+};
 
 function countInversions(b: number[]): number {
   const tiles = b.filter((x) => x !== 0);
@@ -88,6 +93,8 @@ export default function App() {
   const streamRef = useRef<MediaStream | null>(null);
 
   // Solver playback state
+  const [goalPreset, setGoalPreset] = useState<GoalPreset>("standard");
+  const targetGoal = GOAL_PRESETS[goalPreset];
   const [solveAlgo, setSolveAlgo] = useState<"astar" | "idastar" | "bfs">("astar");
   const [solveHeuristic, setSolveHeuristic] = useState<"manhattan_linear" | "manhattan" | "misplaced">(
     "manhattan_linear"
@@ -169,12 +176,17 @@ export default function App() {
   useEffect(() => stopWebcam, [stopWebcam]);
 
   const runSolve = useCallback(
-    async (board: number[], algo = solveAlgo, heuristic = solveHeuristic) => {
+    async (
+      board: number[],
+      algo = solveAlgo,
+      heuristic = solveHeuristic,
+      goalOverride: number[] = targetGoal
+    ) => {
       setSolving(true);
       setPlaying(false);
       setStepNote(null);
       try {
-        const res = await solveBoard(board, algo, heuristic, true);
+        const res = await solveBoard(board, algo, heuristic, true, goalOverride);
         setSolveResult(res);
         setStepIdx(0);
       } catch (err) {
@@ -183,7 +195,7 @@ export default function App() {
         setSolving(false);
       }
     },
-    [solveAlgo, solveHeuristic]
+    [solveAlgo, solveHeuristic, targetGoal]
   );
 
   const runExtraction = useCallback(
@@ -199,13 +211,14 @@ export default function App() {
           includeGradcam: true,
           confidenceThreshold: confThreshold,
           corners: cornersOverride ?? null,
+          goal: targetGoal,
         });
         setExtraction(ext);
         setManualCorners(ext.corners);
         setPlayBoard(ext.final_board);
         setPlayMoves(0);
         if (ext.is_valid_permutation) {
-          await runSolve(ext.final_board);
+          await runSolve(ext.final_board, solveAlgo, solveHeuristic, targetGoal);
         } else {
           setSolveResult(null);
         }
@@ -215,7 +228,7 @@ export default function App() {
         setExtracting(false);
       }
     },
-    [decoderMode, useGemini, confThreshold, runSolve]
+    [decoderMode, useGemini, confThreshold, targetGoal, solveAlgo, solveHeuristic, runSolve]
   );
 
   const handleFileSelected = (file: File) => {
@@ -314,7 +327,7 @@ export default function App() {
     if (!solveResult?.steps.length) return;
     setExportingGif(true);
     try {
-      const blob = await exportSolutionGif(solveResult.steps);
+      const blob = await exportSolutionGif(solveResult.steps, targetGoal);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -379,7 +392,7 @@ export default function App() {
     setMessages(nextHist);
     setChatting(true);
     try {
-      const resp = await sendChatMessage(prompt, playBoard, messages);
+      const resp = await sendChatMessage(prompt, playBoard, messages, targetGoal);
       setMessages([
         ...nextHist,
         {
@@ -407,8 +420,13 @@ export default function App() {
   const activeStepObj = solveResult?.steps[stepIdx] ?? null;
   const displayBoard = activeStepObj?.board ?? extraction?.final_board ?? playBoard;
   const playInv = countInversions(playBoard);
-  const playSolvable = playInv % 2 === 0;
-  const playSolved = GOAL_BOARD.every((v, i) => playBoard[i] === v);
+  const goalInv = countInversions(targetGoal);
+  const playSolvable = playInv % 2 === goalInv % 2;
+  const playSolved = targetGoal.every((v, i) => playBoard[i] === v);
+  const switchGoalAndSolve = (nextPreset: GoalPreset, boardToSolve: number[]) => {
+    setGoalPreset(nextPreset);
+    void runSolve(boardToSolve, solveAlgo, solveHeuristic, GOAL_PRESETS[nextPreset]);
+  };
 
   return (
     <div className="mx-auto max-w-[1380px] px-4 py-5 md:px-6">
@@ -816,6 +834,22 @@ export default function App() {
                   <option value="misplaced">Misplaced Tiles</option>
                 </select>
               </div>
+              <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
+                {(["standard", "spiral"] as const).map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => switchGoalAndSolve(preset, extraction?.final_board ?? playBoard)}
+                    className={`rounded-lg border px-2 py-1.5 font-medium transition ${
+                      goalPreset === preset
+                        ? "border-cyan-400/70 bg-cyan-500/15 text-cyan-200"
+                        : "border-slate-700 bg-slate-950/70 text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    {preset === "standard" ? "Goal: 123/456/78∅" : "Goal: 123/8∅4/765"}
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
                 disabled={solving}
@@ -846,15 +880,34 @@ export default function App() {
               <div className="flex flex-col items-center">
                 <PuzzleBoard
                   board={displayBoard}
+                  goalBoard={targetGoal}
                   size={272}
                   movedTile={activeStepObj?.moved_tile ?? null}
                   showDistances={showDistances}
                 />
 
                 {solveResult && !solveResult.solvable && (
-                  <div className="mt-3 flex w-full items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
-                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{solveResult.error}</span>
+                  <div className="mt-3 w-full space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+                    <div className="flex items-start gap-2">
+                      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>{solveResult.error}</span>
+                    </div>
+                    {solveResult.alt_goal_solvable &&
+                      ((goalPreset === "standard" && solveResult.alt_goal_solvable.spiral) ||
+                        (goalPreset === "spiral" && solveResult.alt_goal_solvable.standard)) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            switchGoalAndSolve(
+                              goalPreset === "standard" ? "spiral" : "standard",
+                              solveResult.start_board
+                            )
+                          }
+                          className="btn-primary w-full !py-1.5 text-xs"
+                        >
+                          Switch to {goalPreset === "standard" ? "Spiral Goal (123/8∅4/765)" : "Standard Goal (123/456/78∅)"} & Solve
+                        </button>
+                      )}
                   </div>
                 )}
 
@@ -1051,11 +1104,29 @@ export default function App() {
 
             <PuzzleBoard
               board={playBoard}
+              goalBoard={targetGoal}
               size={308}
               interactive
               showDistances={showDistances}
               onTileClick={handlePlayTileClick}
             />
+
+            <div className="mt-3 flex gap-1.5 text-[11px]">
+              {(["standard", "spiral"] as const).map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setGoalPreset(preset)}
+                  className={`rounded-lg border px-2.5 py-1 font-medium transition ${
+                    goalPreset === preset
+                      ? "border-cyan-400/70 bg-cyan-500/15 text-cyan-200"
+                      : "border-slate-700 bg-slate-950/70 text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  {preset === "standard" ? "Standard Goal" : "Spiral Goal"}
+                </button>
+              ))}
+            </div>
 
             <div className="mt-4 flex flex-wrap justify-center gap-2 text-xs">
               <span className="badge border-slate-700 bg-slate-800 font-mono text-slate-200">
@@ -1068,7 +1139,8 @@ export default function App() {
                     : "border-amber-500/40 bg-amber-500/10 text-amber-300"
                 }`}
               >
-                Inversions: {playInv} ({playSolvable ? "even · solvable" : "odd · unsolvable"})
+                Inversions: {playInv} ({playInv % 2 === 0 ? "even" : "odd"} ·{" "}
+                {playSolvable ? "solvable" : "unsolvable"})
               </span>
               {playSolved && (
                 <span className="badge border-emerald-400/60 bg-emerald-500/20 text-emerald-200">

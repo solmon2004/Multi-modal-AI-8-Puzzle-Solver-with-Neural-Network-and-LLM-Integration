@@ -126,6 +126,7 @@ export interface SolveResult {
   inversions: number;
   error: string | null;
   comparison: AlgorithmComparisonRow[];
+  alt_goal_solvable?: { standard: boolean; spiral: boolean };
 }
 
 export interface MoveExplanation {

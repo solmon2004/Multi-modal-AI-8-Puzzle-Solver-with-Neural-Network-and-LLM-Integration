@@ -6,6 +6,7 @@ import time
 from typing import Any
 
 from ..solver import (
+    GOAL_STATE,
     MOVE_NAMES,
     board_to_str,
     compare_algorithms,
@@ -38,31 +39,36 @@ class PuzzleTutor:
         self.client = gemini_client
         self.max_tool_rounds = max_tool_rounds
 
-    def _build_tools(self, current_board: list[int]) -> dict[str, Any]:
+    def _build_tools(self, current_board: list[int], goal_board: list[int] | None = None) -> dict[str, Any]:
+        goal = parse_board(goal_board) if goal_board and len(goal_board) == 9 else GOAL_STATE
+
         def inspect_board() -> dict[str, Any]:
             b = parse_board(current_board)
             return {
                 "board": list(b),
+                "goal": list(goal),
                 "ascii": board_to_str(b),
                 "valid_permutation": is_valid_permutation(b),
                 "inversions": count_inversions(b) if is_valid_permutation(b) else None,
-                "solvable": is_solvable(b),
-                "manhattan": manhattan_distance(b) if is_valid_permutation(b) else None,
-                "linear_conflicts": linear_conflict_count(b) if is_valid_permutation(b) else None,
+                "solvable": is_solvable(b, goal=goal),
+                "manhattan": manhattan_distance(b, goal=goal) if is_valid_permutation(b) else None,
+                "linear_conflicts": linear_conflict_count(b, goal=goal) if is_valid_permutation(b) else None,
             }
 
         def check_solvability(board: list[int] | None = None) -> dict[str, Any]:
             target = parse_board(board or current_board)
             valid = is_valid_permutation(target)
             inv = count_inversions(target) if valid else -1
-            solv = is_solvable(target) if valid else False
+            goal_parity = "even" if count_inversions(goal) % 2 == 0 else "odd"
+            solv = is_solvable(target, goal=goal) if valid else False
             return {
                 "valid_permutation": valid,
                 "inversions": inv,
                 "parity": "even" if inv % 2 == 0 else "odd",
+                "goal_parity": goal_parity,
                 "solvable": solv,
                 "explanation": (
-                    f"Valid board with {inv} inversions ({'even' if solv else 'odd'} parity)."
+                    f"Valid board with {inv} inversions ({'even' if inv % 2 == 0 else 'odd'} parity; goal requires {goal_parity})."
                     if valid
                     else "Invalid board: digits 0..8 must each appear exactly once."
                 ),
@@ -71,16 +77,17 @@ class PuzzleTutor:
         def solve_with_algorithm(algorithm: str = "astar", heuristic: str = "manhattan_linear") -> dict[str, Any]:
             algo = algorithm.lower()
             if algo == "bfs":
-                res = solve_bfs(current_board, max_nodes=120_000)
+                res = solve_bfs(current_board, max_nodes=120_000, goal=goal)
             elif algo == "idastar":
-                res = solve_idastar(current_board, heuristic=heuristic, max_nodes=800_000)
+                res = solve_idastar(current_board, heuristic=heuristic, max_nodes=800_000, goal=goal)
             else:
-                res = solve_astar(current_board, heuristic=heuristic, max_nodes=300_000)
+                res = solve_astar(current_board, heuristic=heuristic, max_nodes=300_000, goal=goal)
             return {
                 "solved": res.solved,
                 "status": res.status,
                 "algorithm": res.algorithm,
                 "heuristic": res.heuristic,
+                "goal": list(goal),
                 "solution_length": res.solution_length,
                 "moves": res.moves,
                 "moved_tiles": res.moved_tiles,
@@ -90,10 +97,10 @@ class PuzzleTutor:
             }
 
         def compare_all_algorithms() -> dict[str, Any]:
-            return {"comparison": compare_algorithms(current_board)}
+            return {"comparison": compare_algorithms(current_board, goal=goal)}
 
         def get_hint() -> dict[str, Any]:
-            res = solve_astar(current_board, heuristic="manhattan_linear")
+            res = solve_astar(current_board, heuristic="manhattan_linear", goal=goal)
             if not res.solvable:
                 return {"hint": None, "reason": res.error or "Board is unsolvable."}
             if not res.solved:
@@ -111,7 +118,7 @@ class PuzzleTutor:
             }
 
         def explain_step(step_index: int) -> dict[str, Any]:
-            res = solve_astar(current_board, heuristic="manhattan_linear")
+            res = solve_astar(current_board, heuristic="manhattan_linear", goal=goal)
             if not res.solved:
                 return {"error": res.error or res.status}
             if step_index < 0 or step_index >= len(res.steps):
@@ -137,8 +144,8 @@ class PuzzleTutor:
                 nxt, direction = apply_tile_slide(cur, int(tile))
             except Exception as exc:
                 return {"legal": False, "error": str(exc)}
-            before_res = solve_astar(cur, heuristic="manhattan_linear")
-            after_res = solve_astar(nxt, heuristic="manhattan_linear")
+            before_res = solve_astar(cur, heuristic="manhattan_linear", goal=goal)
+            after_res = solve_astar(nxt, heuristic="manhattan_linear", goal=goal)
             return {
                 "legal": True,
                 "moved_tile": int(tile),
@@ -161,8 +168,8 @@ class PuzzleTutor:
             "validate_user_move": validate_user_move,
         }
 
-    def _offline_reply(self, message: str, board: list[int]) -> dict[str, Any]:
-        tools = self._build_tools(board)
+    def _offline_reply(self, message: str, board: list[int], goal: list[int] | None = None) -> dict[str, Any]:
+        tools = self._build_tools(board, goal_board=goal)
         lower = message.lower()
         calls: list[dict[str, Any]] = []
 
@@ -207,15 +214,17 @@ class PuzzleTutor:
         message: str,
         board: list[int],
         history: list[dict[str, str]] | None = None,
+        goal: list[int] | None = None,
     ) -> dict[str, Any]:
         """Run a grounded tool-calling tutor turn."""
         if not self.client.enabled:
-            return self._offline_reply(message, board)
+            return self._offline_reply(message, board, goal=goal)
 
         from google.genai import types
 
         t0 = time.perf_counter()
-        tool_map = self._build_tools(board)
+        target_goal = list(parse_board(goal)) if goal and len(goal) == 9 else list(GOAL_STATE)
+        tool_map = self._build_tools(board, goal_board=target_goal)
         declarations = [
             types.FunctionDeclaration(
                 name="inspect_board",
@@ -281,7 +290,7 @@ class PuzzleTutor:
             if text:
                 contents.append(types.Content(role=role, parts=[types.Part.from_text(text=text)]))
 
-        user_prompt = f"Current board (row-major, 0=blank): {board}\nUser message: {message}"
+        user_prompt = f"Current board (row-major, 0=blank): {board}\nTarget goal: {target_goal}\nUser message: {message}"
         contents.append(types.Content(role="user", parts=[types.Part.from_text(text=user_prompt)]))
 
         config = types.GenerateContentConfig(
@@ -352,7 +361,7 @@ class PuzzleTutor:
                 "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
         except Exception as exc:
-            fallback = self._offline_reply(message, board)
+            fallback = self._offline_reply(message, board, goal=target_goal)
             fallback["reply"] = f"Gemini call failed ({exc}). Showing deterministic fallback:\n\n{fallback['reply']}"
             fallback["latency_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
             return fallback

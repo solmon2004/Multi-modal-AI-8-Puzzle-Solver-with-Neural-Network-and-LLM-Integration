@@ -12,7 +12,7 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 from ..models.inference import TileClassifier
-from ..solver import count_inversions, is_solvable, is_valid_permutation
+from ..solver import GOAL_STATE, count_inversions, is_solvable, is_valid_permutation
 from .detector import detect_board_corners, warp_board
 from .segmenter import segment_board_tiles
 
@@ -88,6 +88,7 @@ def extract_and_decode_board(
     manual_corners: list[list[float]] | None = None,
     use_gemini: bool = True,
     include_gradcam: bool = False,
+    goal: list[int] | tuple[int, ...] = GOAL_STATE,
 ) -> BoardExtractionResult:
     """Run full CV -> CNN -> Constraint Validation -> optional Gemini Vision pipeline."""
     t0 = time.perf_counter()
@@ -125,7 +126,7 @@ def extract_and_decode_board(
 
     naive_valid = is_valid_permutation(naive_board)
     cand_valid = is_valid_permutation(candidate_board)
-    cand_solvable = is_solvable(candidate_board) if cand_valid else False
+    cand_solvable = is_solvable(candidate_board, goal=goal) if cand_valid else False
 
     if not naive_valid:
         reasons.append("duplicate/missing digits in raw argmax")
@@ -177,7 +178,7 @@ def extract_and_decode_board(
 
     final_valid = is_valid_permutation(final_board)
     final_inv = count_inversions(final_board) if final_valid else -1
-    final_solvable = is_solvable(final_board) if final_valid else False
+    final_solvable = is_solvable(final_board, goal=goal) if final_valid else False
 
     tiles_payload: list[dict[str, Any]] = []
     for i in range(9):

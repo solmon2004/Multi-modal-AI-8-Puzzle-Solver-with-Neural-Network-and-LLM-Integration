@@ -7,6 +7,11 @@ from collections.abc import Iterable, Sequence
 BoardState = tuple[int, int, int, int, int, int, int, int, int]
 
 GOAL_STATE: BoardState = (1, 2, 3, 4, 5, 6, 7, 8, 0)
+SPIRAL_GOAL_STATE: BoardState = (1, 2, 3, 8, 0, 4, 7, 6, 5)
+GOAL_PRESETS: dict[str, BoardState] = {
+    "standard": GOAL_STATE,
+    "spiral": SPIRAL_GOAL_STATE,
+}
 VALID_DIGITS: frozenset[int] = frozenset(range(9))
 
 MOVE_NAMES: dict[str, str] = {

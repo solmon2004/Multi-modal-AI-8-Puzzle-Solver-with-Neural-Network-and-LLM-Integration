@@ -40,6 +40,7 @@ export async function extractBoardImage(
     includeGradcam: boolean;
     confidenceThreshold: number;
     corners?: number[][] | null;
+    goal?: number[];
   }
 ): Promise<ExtractionResult> {
   const form = new FormData();
@@ -51,6 +52,9 @@ export async function extractBoardImage(
   if (opts.corners && opts.corners.length === 4) {
     form.append("corners_json", JSON.stringify(opts.corners));
   }
+  if (opts.goal && opts.goal.length === 9) {
+    form.append("goal_json", JSON.stringify(opts.goal));
+  }
   return ensureOk<ExtractionResult>(
     await fetch("/api/extract", { method: "POST", body: form })
   );
@@ -60,13 +64,14 @@ export async function solveBoard(
   board: number[],
   algorithm: "bfs" | "astar" | "idastar" = "astar",
   heuristic: "misplaced" | "manhattan" | "manhattan_linear" = "manhattan_linear",
-  compareAll = true
+  compareAll = true,
+  goal?: number[]
 ): Promise<SolveResult> {
   return ensureOk<SolveResult>(
     await fetch("/api/solve", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ board, algorithm, heuristic, compare_all: compareAll }),
+      body: JSON.stringify({ board, algorithm, heuristic, compare_all: compareAll, goal }),
     })
   );
 }
@@ -108,7 +113,8 @@ export async function explainMove(payload: {
 export async function sendChatMessage(
   message: string,
   board: number[],
-  history: ChatMessage[]
+  history: ChatMessage[],
+  goal?: number[]
 ): Promise<{
   reply: string;
   tool_calls: { name: string; args: Record<string, unknown>; summary: string }[];
@@ -124,17 +130,18 @@ export async function sendChatMessage(
       body: JSON.stringify({
         message,
         board,
+        goal,
         history: history.map((m) => ({ role: m.role, content: m.content })),
       }),
     })
   );
 }
 
-export async function exportSolutionGif(steps: SolveStep[]): Promise<Blob> {
+export async function exportSolutionGif(steps: SolveStep[], goal?: number[]): Promise<Blob> {
   const res = await fetch("/api/export/gif", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ steps }),
+    body: JSON.stringify({ steps, goal }),
   });
   if (!res.ok) {
     throw new Error("GIF export failed.");

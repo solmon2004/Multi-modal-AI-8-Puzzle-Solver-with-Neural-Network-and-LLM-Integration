@@ -113,14 +113,15 @@ def _build_steps(
     moves: list[str],
     moved_tiles: list[int],
     heuristic_name: str,
+    goal: BoardState = GOAL_STATE,
 ) -> list[SolveStep]:
     h_fn = HEURISTICS.get(heuristic_name, HEURISTICS["manhattan_linear"])
     steps: list[SolveStep] = []
     for idx, state in enumerate(path_states):
         g = idx
-        h = h_fn(state)
-        md = manhattan_distance(state)
-        lc = linear_conflict_count(state)
+        h = h_fn(state, goal)
+        md = manhattan_distance(state, goal)
+        lc = linear_conflict_count(state, goal)
         if idx == 0:
             move_dir = None
             tile = None
@@ -141,62 +142,90 @@ def _build_steps(
                 f=g + h,
                 manhattan=md,
                 linear_conflicts=lc,
-                tile_distances=per_tile_manhattan(state),
+                tile_distances=per_tile_manhattan(state, goal),
             )
         )
     return steps
 
 
-def _precheck(board: Sequence[int], algorithm: str, heuristic: str) -> tuple[BoardState | None, SolveResult | None]:
+def _precheck(
+    board: Sequence[int],
+    algorithm: str,
+    heuristic: str,
+    goal: Sequence[int] = GOAL_STATE,
+) -> tuple[BoardState | None, BoardState, SolveResult | None]:
+    goal_state = parse_board(goal)
+    if not is_valid_permutation(goal_state):
+        return None, goal_state, SolveResult(
+            solved=False,
+            solvable=False,
+            algorithm=algorithm,
+            heuristic=heuristic,
+            status="invalid_goal",
+            start_board=list(board),
+            goal_board=list(goal_state),
+            error="Goal board must contain each digit 0..8 exactly once.",
+        )
     try:
         state = parse_board(board)
     except ValueError as exc:
-        return None, SolveResult(
+        return None, goal_state, SolveResult(
             solved=False,
             solvable=False,
             algorithm=algorithm,
             heuristic=heuristic,
             status="invalid_board",
             start_board=list(board),
+            goal_board=list(goal_state),
             error=str(exc),
         )
 
     if not is_valid_permutation(state):
-        return None, SolveResult(
+        return None, goal_state, SolveResult(
             solved=False,
             solvable=False,
             algorithm=algorithm,
             heuristic=heuristic,
             status="invalid_permutation",
             start_board=list(state),
+            goal_board=list(goal_state),
             error="Board must contain each digit 0..8 exactly once.",
         )
 
     inv = count_inversions(state)
-    if not is_solvable(state):
-        return None, SolveResult(
+    goal_parity = "even" if count_inversions(goal_state) % 2 == 0 else "odd"
+    if not is_solvable(state, goal_state):
+        return None, goal_state, SolveResult(
             solved=False,
             solvable=False,
             algorithm=algorithm,
             heuristic=heuristic,
             status="unsolvable",
             start_board=list(state),
+            goal_board=list(goal_state),
             inversions=inv,
-            error=f"Unsolvable board: inversion count is {inv} (odd parity; goal requires even parity).",
+            error=(
+                f"Unsolvable for selected goal: inversion count is {inv} "
+                f"({'even' if inv % 2 == 0 else 'odd'} parity; target goal requires {goal_parity} parity)."
+            ),
         )
-    return state, None
+    return state, goal_state, None
 
 
-def solve_bfs(board: Sequence[int], max_nodes: int = 200_000) -> SolveResult:
+def solve_bfs(
+    board: Sequence[int],
+    max_nodes: int = 200_000,
+    goal: Sequence[int] = GOAL_STATE,
+) -> SolveResult:
     """Solve with Breadth-First Search (guaranteed optimal unweighted baseline)."""
-    start, early = _precheck(board, algorithm="bfs", heuristic="none")
+    start, goal_state, early = _precheck(board, algorithm="bfs", heuristic="none", goal=goal)
     if early is not None or start is None:
         return early  # type: ignore[return-value]
 
     t0 = time.perf_counter()
     inv = count_inversions(start)
-    if start == GOAL_STATE:
-        steps = _build_steps(start, [start], [], [], "manhattan_linear")
+    if start == goal_state:
+        steps = _build_steps(start, [start], [], [], "manhattan_linear", goal_state)
         return SolveResult(
             solved=True,
             solvable=True,
@@ -204,6 +233,7 @@ def solve_bfs(board: Sequence[int], max_nodes: int = 200_000) -> SolveResult:
             heuristic="none",
             status="solved",
             start_board=list(start),
+            goal_board=list(goal_state),
             steps=steps,
             runtime_ms=(time.perf_counter() - t0) * 1000.0,
             inversions=inv,
@@ -226,6 +256,7 @@ def solve_bfs(board: Sequence[int], max_nodes: int = 200_000) -> SolveResult:
                 heuristic="none",
                 status="node_limit_exceeded",
                 start_board=list(start),
+                goal_board=list(goal_state),
                 nodes_expanded=nodes_expanded - 1,
                 nodes_generated=nodes_generated,
                 peak_frontier=peak_frontier,
@@ -239,10 +270,10 @@ def solve_bfs(board: Sequence[int], max_nodes: int = 200_000) -> SolveResult:
                 continue
             parent[nxt] = (current, move_dir, tile)
             nodes_generated += 1
-            if nxt == GOAL_STATE:
+            if nxt == goal_state:
                 path_states, moves, moved_tiles = _reconstruct(parent, nxt)
                 elapsed = (time.perf_counter() - t0) * 1000.0
-                steps = _build_steps(start, path_states, moves, moved_tiles, "manhattan_linear")
+                steps = _build_steps(start, path_states, moves, moved_tiles, "manhattan_linear", goal_state)
                 return SolveResult(
                     solved=True,
                     solvable=True,
@@ -250,6 +281,7 @@ def solve_bfs(board: Sequence[int], max_nodes: int = 200_000) -> SolveResult:
                     heuristic="none",
                     status="solved",
                     start_board=list(start),
+                    goal_board=list(goal_state),
                     solution_length=len(moves),
                     moves=moves,
                     moved_tiles=moved_tiles,
@@ -274,6 +306,7 @@ def solve_bfs(board: Sequence[int], max_nodes: int = 200_000) -> SolveResult:
         heuristic="none",
         status="exhausted",
         start_board=list(start),
+        goal_board=list(goal_state),
         nodes_expanded=nodes_expanded,
         nodes_generated=nodes_generated,
         peak_frontier=peak_frontier,
@@ -286,20 +319,21 @@ def solve_astar(
     board: Sequence[int],
     heuristic: str = "manhattan_linear",
     max_nodes: int = 400_000,
+    goal: Sequence[int] = GOAL_STATE,
 ) -> SolveResult:
     """Solve with A* using an admissible heuristic."""
     if heuristic not in HEURISTICS:
         raise ValueError(f"Unknown heuristic {heuristic!r}; choose from {sorted(HEURISTICS)}")
 
-    start, early = _precheck(board, algorithm="astar", heuristic=heuristic)
+    start, goal_state, early = _precheck(board, algorithm="astar", heuristic=heuristic, goal=goal)
     if early is not None or start is None:
         return early  # type: ignore[return-value]
 
     h_fn = HEURISTICS[heuristic]
     t0 = time.perf_counter()
     inv = count_inversions(start)
-    if start == GOAL_STATE:
-        steps = _build_steps(start, [start], [], [], heuristic)
+    if start == goal_state:
+        steps = _build_steps(start, [start], [], [], heuristic, goal_state)
         return SolveResult(
             solved=True,
             solvable=True,
@@ -307,13 +341,14 @@ def solve_astar(
             heuristic=heuristic,
             status="solved",
             start_board=list(start),
+            goal_board=list(goal_state),
             steps=steps,
             runtime_ms=(time.perf_counter() - t0) * 1000.0,
             inversions=inv,
         )
 
     counter = 0
-    h0 = h_fn(start)
+    h0 = h_fn(start, goal_state)
     # Priority tuple: (f, h, tie_breaker, state) — prefer lower h on equal f.
     heap: list[tuple[int, int, int, BoardState]] = [(h0, h0, counter, start)]
     best_g: dict[BoardState, int] = {start: 0}
@@ -325,10 +360,10 @@ def solve_astar(
     while heap:
         _, _, _, current = heapq.heappop(heap)
         curr_g = best_g[current]
-        if current == GOAL_STATE:
+        if current == goal_state:
             path_states, moves, moved_tiles = _reconstruct(parent, current)
             elapsed = (time.perf_counter() - t0) * 1000.0
-            steps = _build_steps(start, path_states, moves, moved_tiles, heuristic)
+            steps = _build_steps(start, path_states, moves, moved_tiles, heuristic, goal_state)
             return SolveResult(
                 solved=True,
                 solvable=True,
@@ -336,6 +371,7 @@ def solve_astar(
                 heuristic=heuristic,
                 status="solved",
                 start_board=list(start),
+                goal_board=list(goal_state),
                 solution_length=len(moves),
                 moves=moves,
                 moved_tiles=moved_tiles,
@@ -359,6 +395,7 @@ def solve_astar(
                 heuristic=heuristic,
                 status="node_limit_exceeded",
                 start_board=list(start),
+                goal_board=list(goal_state),
                 nodes_expanded=nodes_expanded - 1,
                 nodes_generated=nodes_generated,
                 peak_frontier=peak_frontier,
@@ -374,7 +411,7 @@ def solve_astar(
                 continue
             best_g[nxt] = next_g
             parent[nxt] = (current, move_dir, tile)
-            h_val = h_fn(nxt)
+            h_val = h_fn(nxt, goal_state)
             counter += 1
             heapq.heappush(heap, (next_g + h_val, h_val, counter, nxt))
             nodes_generated += 1
@@ -388,6 +425,7 @@ def solve_astar(
         heuristic=heuristic,
         status="exhausted",
         start_board=list(start),
+        goal_board=list(goal_state),
         nodes_expanded=nodes_expanded,
         nodes_generated=nodes_generated,
         peak_frontier=peak_frontier,
@@ -400,20 +438,21 @@ def solve_idastar(
     board: Sequence[int],
     heuristic: str = "manhattan_linear",
     max_nodes: int = 2_000_000,
+    goal: Sequence[int] = GOAL_STATE,
 ) -> SolveResult:
     """Solve with Iterative Deepening A* (optimal, O(depth) memory)."""
     if heuristic not in HEURISTICS:
         raise ValueError(f"Unknown heuristic {heuristic!r}; choose from {sorted(HEURISTICS)}")
 
-    start, early = _precheck(board, algorithm="idastar", heuristic=heuristic)
+    start, goal_state, early = _precheck(board, algorithm="idastar", heuristic=heuristic, goal=goal)
     if early is not None or start is None:
         return early  # type: ignore[return-value]
 
     h_fn = HEURISTICS[heuristic]
     t0 = time.perf_counter()
     inv = count_inversions(start)
-    if start == GOAL_STATE:
-        steps = _build_steps(start, [start], [], [], heuristic)
+    if start == goal_state:
+        steps = _build_steps(start, [start], [], [], heuristic, goal_state)
         return SolveResult(
             solved=True,
             solvable=True,
@@ -421,12 +460,13 @@ def solve_idastar(
             heuristic=heuristic,
             status="solved",
             start_board=list(start),
+            goal_board=list(goal_state),
             steps=steps,
             runtime_ms=(time.perf_counter() - t0) * 1000.0,
             inversions=inv,
         )
 
-    threshold = h_fn(start)
+    threshold = h_fn(start, goal_state)
     path_states: list[BoardState] = [start]
     path_set: set[BoardState] = {start}
     moves: list[str] = []
@@ -443,10 +483,10 @@ def solve_idastar(
     def dfs(g: int, prev_move: str | None, bound: int) -> int:
         nonlocal nodes_expanded, nodes_generated, peak_depth
         current = path_states[-1]
-        f = g + h_fn(current)
+        f = g + h_fn(current, goal_state)
         if f > bound:
             return f
-        if current == GOAL_STATE:
+        if current == goal_state:
             return found
 
         nodes_expanded += 1
@@ -483,7 +523,7 @@ def solve_idastar(
         outcome = dfs(0, None, threshold)
         if outcome == found:
             elapsed = (time.perf_counter() - t0) * 1000.0
-            steps = _build_steps(start, path_states, moves, moved_tiles, heuristic)
+            steps = _build_steps(start, path_states, moves, moved_tiles, heuristic, goal_state)
             return SolveResult(
                 solved=True,
                 solvable=True,
@@ -491,6 +531,7 @@ def solve_idastar(
                 heuristic=heuristic,
                 status="solved",
                 start_board=list(start),
+                goal_board=list(goal_state),
                 solution_length=len(moves),
                 moves=moves,
                 moved_tiles=moved_tiles,
@@ -513,6 +554,7 @@ def solve_idastar(
                 heuristic=heuristic,
                 status=status,
                 start_board=list(start),
+                goal_board=list(goal_state),
                 nodes_expanded=nodes_expanded,
                 nodes_generated=nodes_generated,
                 peak_frontier=peak_depth,
@@ -549,21 +591,22 @@ def compare_algorithms(
     max_bfs_nodes: int = 120_000,
     max_astar_nodes: int = 300_000,
     max_idastar_nodes: int = 1_500_000,
+    goal: Sequence[int] = GOAL_STATE,
 ) -> list[dict[str, Any]]:
     """Run all five solver configurations and return compact comparison records."""
     runs = [
-        ("BFS", "none", solve_bfs(board, max_nodes=max_bfs_nodes)),
-        ("A*", "misplaced", solve_astar(board, heuristic="misplaced", max_nodes=max_astar_nodes)),
-        ("A*", "manhattan", solve_astar(board, heuristic="manhattan", max_nodes=max_astar_nodes)),
+        ("BFS", "none", solve_bfs(board, max_nodes=max_bfs_nodes, goal=goal)),
+        ("A*", "misplaced", solve_astar(board, heuristic="misplaced", max_nodes=max_astar_nodes, goal=goal)),
+        ("A*", "manhattan", solve_astar(board, heuristic="manhattan", max_nodes=max_astar_nodes, goal=goal)),
         (
             "A*",
             "manhattan_linear",
-            solve_astar(board, heuristic="manhattan_linear", max_nodes=max_astar_nodes),
+            solve_astar(board, heuristic="manhattan_linear", max_nodes=max_astar_nodes, goal=goal),
         ),
         (
             "IDA*",
             "manhattan_linear",
-            solve_idastar(board, heuristic="manhattan_linear", max_nodes=max_idastar_nodes),
+            solve_idastar(board, heuristic="manhattan_linear", max_nodes=max_idastar_nodes, goal=goal),
         ),
     ]
     rows: list[dict[str, Any]] = []

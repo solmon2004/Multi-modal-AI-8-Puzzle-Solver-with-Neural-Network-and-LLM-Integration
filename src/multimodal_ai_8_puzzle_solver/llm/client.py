@@ -74,12 +74,13 @@ class GeminiClient:
 
         prompt = (
             "You are inspecting a rectified 3x3 8-puzzle board image.\n"
-            "Read the exact digit in every cell in row-major order (indices 0..8, top-left to bottom-right). "
+            "First read every cell strictly from the VISUAL pixels in row-major order (indices 0..8, top-left to bottom-right). "
             "Use 0 for the blank/empty tile.\n"
             "A valid 8-puzzle contains each integer 0..8 exactly once. Do NOT invent a digit merely to force "
-            "solvability; report the true visual digits even if the physical board is unsolvable.\n"
+            "solvability, and do NOT copy an incorrect CNN hint if the visual image shows a different digit.\n"
+            "Ensure your `reasoning` string strictly matches the exact digits you output in `grid`.\n"
             f"Cells flagged as uncertain by the local CNN: {flagged_cells}\n"
-            f"Local CNN top-3 hints per cell: {json.dumps(cnn_top3)}\n"
+            f"Local CNN top-3 hints per cell (use only as secondary tie-breaker): {json.dumps(cnn_top3)}\n"
             "Return structured JSON matching the requested schema."
         )
         model = self.settings.vision_model

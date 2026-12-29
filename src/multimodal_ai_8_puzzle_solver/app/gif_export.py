@@ -31,6 +31,7 @@ def _draw_frame(
     size: int = 360,
     interpolate_from: tuple[int, int] | None = None,
     progress: float = 1.0,
+    goal: Sequence[int] = GOAL_STATE,
 ) -> Image.Image:
     header_h = 64
     img = Image.new("RGB", (size, size + header_h), (15, 23, 42))
@@ -40,7 +41,7 @@ def _draw_frame(
     meta_font = _font(12)
     tile_font = _font(42)
 
-    is_goal = tuple(board) == GOAL_STATE
+    is_goal = tuple(board) == tuple(goal)
     accent = (16, 185, 129) if is_goal else (56, 189, 248)
     draw.text((16, 12), description[:38], fill=(248, 250, 252), font=title_font)
     draw.text(
@@ -76,7 +77,7 @@ def _draw_frame(
             y = int(round(sy + (y - sy) * eased))
 
         w = cell - 10
-        in_goal_cell = GOAL_STATE[idx] == val
+        in_goal_cell = goal[idx] == val
         fill = (16, 185, 129) if (is_goal or in_goal_cell and progress >= 1.0) else (51, 65, 85)
         if moved_tile == val and not is_goal:
             fill = (14, 165, 233)
@@ -89,7 +90,11 @@ def _draw_frame(
     return img
 
 
-def render_solution_gif(steps: list[dict[str, Any]], size: int = 360) -> bytes:
+def render_solution_gif(
+    steps: list[dict[str, Any]],
+    size: int = 360,
+    goal: Sequence[int] = GOAL_STATE,
+) -> bytes:
     """Encode a smooth animated GIF from SolveResult.steps dictionaries."""
     if not steps:
         raise ValueError("Cannot render GIF for empty solution trace.")
@@ -115,11 +120,12 @@ def render_solution_gif(steps: list[dict[str, Any]], size: int = 360) -> bytes:
                         board, i, total_steps, desc, g, h,
                         moved_tile=moved, size=size,
                         interpolate_from=(prev_idx, cur_idx), progress=frac,
+                        goal=goal,
                     )
                 )
                 durations.append(75)
 
-        frames.append(_draw_frame(board, i, total_steps, desc, g, h, moved_tile=moved, size=size))
+        frames.append(_draw_frame(board, i, total_steps, desc, g, h, moved_tile=moved, size=size, goal=goal))
         if i == 0:
             durations.append(750)
         elif i == len(steps) - 1:

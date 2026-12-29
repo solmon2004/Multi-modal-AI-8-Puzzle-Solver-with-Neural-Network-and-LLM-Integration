@@ -24,8 +24,10 @@ from .search import (
     solve_idastar,
 )
 from .state import (
+    GOAL_PRESETS,
     GOAL_STATE,
     MOVE_NAMES,
+    SPIRAL_GOAL_STATE,
     BoardState,
     apply_move,
     board_to_matrix,
@@ -39,10 +41,12 @@ from .state import (
 )
 
 __all__ = [
+    "GOAL_PRESETS",
     "GOAL_STATE",
     "HARDEST_31_MOVES",
     "HARDEST_31_STATES",
     "MOVE_NAMES",
+    "SPIRAL_GOAL_STATE",
     "BoardState",
     "SolveResult",
     "SolveStep",
